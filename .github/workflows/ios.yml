@@ -71,6 +71,29 @@ jobs:
           path: screenshots/
           if-no-files-found: ignore
 
+      # Unsigned iPhone app for free testing with Sideloadly (see docs/INSTALL-ON-IPHONE.md).
+      - name: Build unsigned iPhone app (.ipa)
+        if: always()
+        run: |
+          set -o pipefail
+          xcodebuild -project MyRoll.xcodeproj -scheme MyRoll -configuration Release \
+            -sdk iphoneos -destination "generic/platform=iOS" -derivedDataPath build-device \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build \
+            | tee device-build.log | grep -E "error:|\*\* BUILD (SUCCEEDED|FAILED)" || true
+          grep -q "\*\* BUILD SUCCEEDED \*\*" device-build.log
+          mkdir -p ipa/Payload
+          cp -R build-device/Build/Products/Release-iphoneos/MyRoll.app ipa/Payload/
+          (cd ipa && zip -qry ../MyRoll-unsigned.ipa Payload)
+          ls -lh MyRoll-unsigned.ipa
+
+      - name: Upload iPhone app
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: MyRoll-unsigned-ipa
+          path: MyRoll-unsigned.ipa
+          if-no-files-found: ignore
+
       - name: Upload logs
         if: always()
         uses: actions/upload-artifact@v5
@@ -79,4 +102,5 @@ jobs:
           path: |
             xcodebuild.log
             uitest.log
+            device-build.log
           if-no-files-found: ignore
