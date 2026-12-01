@@ -13,16 +13,25 @@ final class GrantPhotoAccessUITests: XCTestCase {
             allow.tap()
         }
 
-        // The iOS permission alert is shown by SpringBoard. iOS 18 may ask twice.
-        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        let labels = ["Allow Full Access", "Allow Access to All Photos", "Allow"]
-        for _ in 0..<3 {
-            guard let button = labels.lazy.map({ springboard.buttons[$0] }).first(where: { $0.waitForExistence(timeout: 3) }) else {
-                break
-            }
-            button.tap()
+        if !tapAllowFullAccessByLabel() {
+            // On recent iOS the photo prompt is not exposed to SpringBoard's accessibility tree.
+            // "Allow Full Access" is the middle of three buttons, about 80% down the screen.
+            sleep(4)
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.80)).tap()
         }
 
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 15), "App should show the tabs after access is granted")
+    }
+
+    private func tapAllowFullAccessByLabel() -> Bool {
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for label in ["Allow Full Access", "Allow Access to All Photos"] {
+            let button = springboard.buttons[label]
+            if button.waitForExistence(timeout: 3) {
+                button.tap()
+                return true
+            }
+        }
+        return false
     }
 }
