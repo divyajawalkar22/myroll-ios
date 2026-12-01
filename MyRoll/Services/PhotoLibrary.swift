@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import Photos
+import PhotosUI
 import UIKit
 
 /// The app's single source of truth for photos, videos and albums.
