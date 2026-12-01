@@ -1,0 +1,95 @@
+import Foundation
+import Photos
+
+/// A photo or video in the user's library. Android equivalent: `MediaItem`.
+struct MediaItem: Identifiable, Hashable {
+    let asset: PHAsset
+
+    var id: String { asset.localIdentifier }
+    var isVideo: Bool { asset.mediaType == .video }
+    var isFavorite: Bool { asset.isFavorite }
+    var duration: TimeInterval { asset.duration }
+    var date: Date? { asset.creationDate ?? asset.modificationDate }
+    var pixelSize: CGSize { CGSize(width: asset.pixelWidth, height: asset.pixelHeight) }
+
+    /// Original file name. Looked up on demand because it is slow for large libraries.
+    func originalFileName() -> String {
+        PHAssetResource.assetResources(for: asset).first?.originalFilename ?? "Untitled"
+    }
+
+    static func == (lhs: MediaItem, rhs: MediaItem) -> Bool {
+        lhs.id == rhs.id && lhs.asset.isFavorite == rhs.asset.isFavorite
+    }
+
+    func hash(into hasher: inout Hasher) { hasher.combine(id) }
+}
+
+/// An album. Android albums are folders; on iOS they are PHAssetCollections and an item can be in several.
+struct MediaAlbum: Identifiable, Hashable {
+    let collection: PHAssetCollection
+    let count: Int
+    let cover: PHAsset?
+
+    var id: String { collection.localIdentifier }
+    var title: String { collection.localizedTitle ?? "Untitled" }
+    /// True for albums the user made (items can be added or removed). Smart albums are read-only.
+    var isEditable: Bool { collection.assetCollectionType == .album && collection.canPerform(.addContent) }
+
+    static func == (lhs: MediaAlbum, rhs: MediaAlbum) -> Bool {
+        lhs.id == rhs.id && lhs.count == rhs.count && lhs.cover?.localIdentifier == rhs.cover?.localIdentifier
+    }
+
+    func hash(into hasher: inout Hasher) { hasher.combine(id) }
+}
+
+enum MediaFilter: String, CaseIterable, Identifiable {
+    case all = "All", photos = "Photos", videos = "Videos"
+    var id: String { rawValue }
+
+    func apply(_ items: [MediaItem]) -> [MediaItem] {
+        switch self {
+        case .all: return items
+        case .photos: return items.filter { !$0.isVideo }
+        case .videos: return items.filter(\.isVideo)
+        }
+    }
+}
+
+enum MediaSortOrder: String, CaseIterable, Identifiable {
+    case newest = "Newest first", oldest = "Oldest first"
+    var id: String { rawValue }
+
+    /// `items` must already be newest first (PhotoLibrary always fetches in that order),
+    /// so this avoids re-sorting large libraries on every screen update.
+    func apply(_ items: [MediaItem]) -> [MediaItem] {
+        switch self {
+        case .newest: return items
+        case .oldest: return items.reversed()
+        }
+    }
+}
+
+enum AppTab: String, CaseIterable, Identifiable {
+    case home, sort, search, albums, you
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .home: return "Home"
+        case .sort: return "Sort"
+        case .search: return "Search"
+        case .albums: return "Albums"
+        case .you: return "You"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .home: return "house.fill"
+        case .sort: return "arrow.up.arrow.down"
+        case .search: return "magnifyingglass"
+        case .albums: return "rectangle.stack.fill"
+        case .you: return "person.fill"
+        }
+    }
+}
