@@ -3,35 +3,40 @@ import XCTest
 /// Used by CI: taps through the photo permission prompt like a user would,
 /// so the screenshot step can show the app with a real photo library.
 final class GrantPhotoAccessUITests: XCTestCase {
+    private let allowLabels = ["Allow Full Access", "Allow Access to All Photos"]
+
     func testGrantPhotoAccess() {
         let app = XCUIApplication()
         app.launchArguments += ["-screenshotOnboardingSeen", "YES"]
         app.launch()
 
         let allow = app.buttons["Allow photo access"]
-        if allow.waitForExistence(timeout: 15) {
-            allow.tap()
-        }
+        XCTAssertTrue(allow.waitForExistence(timeout: 15), "Permission screen should be visible")
+        allow.tap()
 
-        if !tapAllowFullAccessByLabel() {
-            // On recent iOS the photo prompt is not exposed to SpringBoard's accessibility tree.
+        // Let the prompt appear and finish loading its photo previews (they change the layout).
+        sleep(8)
+
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        if let button = findAllowButton(in: [app, springboard]) {
+            print("MYROLL-UITEST: tapping '\(button.label)' found by label")
+            button.tap()
+        } else {
+            print("MYROLL-UITEST: Allow button not found by label. App tree:\n\(app.debugDescription)")
+            print("MYROLL-UITEST: SpringBoard tree:\n\(springboard.debugDescription)")
             // "Allow Full Access" is the middle of three buttons, about 80% down the screen.
-            sleep(4)
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.80)).tap()
         }
 
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 15), "App should show the tabs after access is granted")
     }
 
-    private func tapAllowFullAccessByLabel() -> Bool {
-        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        for label in ["Allow Full Access", "Allow Access to All Photos"] {
-            let button = springboard.buttons[label]
-            if button.waitForExistence(timeout: 3) {
-                button.tap()
-                return true
-            }
+    private func findAllowButton(in apps: [XCUIApplication]) -> XCUIElement? {
+        let predicate = NSPredicate(format: "label IN %@", allowLabels)
+        for app in apps {
+            let match = app.descendants(matching: .button).matching(predicate).firstMatch
+            if match.exists { return match }
         }
-        return false
+        return nil
     }
 }
