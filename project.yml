@@ -54,12 +54,26 @@ targets:
       base:
         GENERATE_INFOPLIST_FILE: YES
         PRODUCT_BUNDLE_IDENTIFIER: com.myroll.gallery.tests
+  MyRollUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: MyRollUITests
+    dependencies:
+      - target: MyRoll
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.myroll.gallery.uitests
+        TEST_TARGET_NAME: MyRoll
 schemes:
   MyRoll:
     build:
       targets:
         MyRoll: all
         MyRollTests: [test]
+        MyRollUITests: [test]
     test:
       targets:
         - MyRollTests
+        - MyRollUITests

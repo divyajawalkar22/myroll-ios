@@ -14,7 +14,9 @@ jobs:
   build:
     name: Build, test and screenshot
     runs-on: macos-15
-    timeout-minutes: 45
+    timeout-minutes: 50
+    env:
+      XCB: xcodebuild -project MyRoll.xcodeproj -scheme MyRoll -derivedDataPath build CODE_SIGNING_ALLOWED=NO
     steps:
       - uses: actions/checkout@v5
 
@@ -33,24 +35,33 @@ jobs:
         id: sim
         run: echo "udid=$(python3 scripts/pick-simulator.py)" >> "$GITHUB_OUTPUT"
 
-      - name: Build and run unit tests
+      - name: Build app and tests
         run: |
           set -o pipefail
-          xcodebuild test \
-            -project MyRoll.xcodeproj \
-            -scheme MyRoll \
-            -destination "id=${{ steps.sim.outputs.udid }}" \
-            -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO \
-            | tee xcodebuild.log | grep -E "error:|warning: .*MyRoll/|Test Case .* (passed|failed)|\*\* (TEST|BUILD) (SUCCEEDED|FAILED)" || true
-          # grep hides most of the log; fail the step on the real xcodebuild result.
-          grep -q "\*\* TEST SUCCEEDED \*\*" xcodebuild.log
+          $XCB -destination "id=${{ steps.sim.outputs.udid }}" build-for-testing \
+            | tee xcodebuild.log | grep -E "error:|\*\* (TEST BUILD|BUILD) (SUCCEEDED|FAILED)" || true
+          grep -q "\*\* TEST BUILD SUCCEEDED \*\*" xcodebuild.log
 
-      - name: Take screenshots
-        if: success()
+      - name: Run unit tests
+        run: |
+          set -o pipefail
+          $XCB -destination "id=${{ steps.sim.outputs.udid }}" test-without-building -only-testing:MyRollTests \
+            | tee -a xcodebuild.log | grep -E "error:|Test Case .* (passed|failed)|\*\* TEST" || true
+          grep -q "\*\* TEST EXECUTE SUCCEEDED \*\*" xcodebuild.log
+
+      - name: Screenshot permission screen
         run: |
           chmod +x scripts/ci-screenshots.sh
-          scripts/ci-screenshots.sh "${{ steps.sim.outputs.udid }}" build/Build/Products/Debug-iphonesimulator/MyRoll.app
+          scripts/ci-screenshots.sh before "${{ steps.sim.outputs.udid }}" build/Build/Products/Debug-iphonesimulator/MyRoll.app
+
+      - name: Grant photo access (UI test)
+        run: |
+          set -o pipefail
+          $XCB -destination "id=${{ steps.sim.outputs.udid }}" test-without-building -only-testing:MyRollUITests \
+            | tee uitest.log | grep -E "error:|Test Case .* (passed|failed)|\*\* TEST" || true
+
+      - name: Screenshot every tab
+        run: scripts/ci-screenshots.sh after "${{ steps.sim.outputs.udid }}"
 
       - name: Upload screenshots
         if: always()
@@ -60,10 +71,12 @@ jobs:
           path: screenshots/
           if-no-files-found: ignore
 
-      - name: Upload build log
+      - name: Upload logs
         if: always()
         uses: actions/upload-artifact@v5
         with:
-          name: xcodebuild-log
-          path: xcodebuild.log
+          name: logs
+          path: |
+            xcodebuild.log
+            uitest.log
           if-no-files-found: ignore

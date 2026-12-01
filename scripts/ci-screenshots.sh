@@ -1,18 +1,14 @@
 #!/usr/bin/env bash
-# Installs the built app on a simulator, adds sample media, and screenshots each screen.
-# Usage: scripts/ci-screenshots.sh <simulator-udid> <path-to-MyRoll.app>
+# Screenshots the app on a simulator for CI.
+# Usage:
+#   scripts/ci-screenshots.sh before <udid> <path-to-MyRoll.app>   # install, add sample media, shoot the permission screen
+#   scripts/ci-screenshots.sh after  <udid>                        # after the UI test granted photo access
 set -euo pipefail
-UDID="$1"
-APP="$2"
+PHASE="$1"
+UDID="$2"
 BUNDLE=com.myroll.gallery
 OUT=screenshots
 mkdir -p "$OUT"
-
-xcrun simctl boot "$UDID" 2>/dev/null || true
-xcrun simctl bootstatus "$UDID" -b
-xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 || true
-xcrun simctl addmedia "$UDID" ci/sample-media/* || true
-xcrun simctl install "$UDID" "$APP"
 
 shot() {
   local name="$1"; shift
@@ -23,16 +19,20 @@ shot() {
   echo "Saved $OUT/$name.png"
 }
 
-# Before access is granted
-xcrun simctl privacy "$UDID" reset photos "$BUNDLE" || true
-shot 01-permission
-
-# With full access
-xcrun simctl privacy "$UDID" grant photos "$BUNDLE"
-shot 02-onboarding -screenshotOnboardingSeen NO
-shot 03-home -screenshotOnboardingSeen YES -screenshotTab home
-shot 04-sort -screenshotOnboardingSeen YES -screenshotTab sort
-shot 05-search -screenshotOnboardingSeen YES -screenshotTab search
-shot 06-albums -screenshotOnboardingSeen YES -screenshotTab albums
-shot 07-you -screenshotOnboardingSeen YES -screenshotTab you
-shot 08-viewer -screenshotOnboardingSeen YES -screenshotTab sort -screenshotOpenViewer YES
+if [ "$PHASE" = "before" ]; then
+  APP="$3"
+  xcrun simctl boot "$UDID" 2>/dev/null || true
+  xcrun simctl bootstatus "$UDID" -b
+  xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 || true
+  xcrun simctl addmedia "$UDID" ci/sample-media/* || true
+  xcrun simctl install "$UDID" "$APP"
+  shot 01-permission
+else
+  shot 02-onboarding -screenshotOnboardingSeen NO
+  shot 03-home -screenshotOnboardingSeen YES -screenshotTab home
+  shot 04-sort -screenshotOnboardingSeen YES -screenshotTab sort
+  shot 05-search -screenshotOnboardingSeen YES -screenshotTab search
+  shot 06-albums -screenshotOnboardingSeen YES -screenshotTab albums
+  shot 07-you -screenshotOnboardingSeen YES -screenshotTab you
+  shot 08-viewer -screenshotOnboardingSeen YES -screenshotTab sort -screenshotOpenViewer YES
+fi
