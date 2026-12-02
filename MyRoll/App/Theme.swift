@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// MyRoll colors, matching the Android app's Theme.kt.
 enum Palette {
@@ -9,7 +10,20 @@ enum Palette {
     static let limeDeep = Color(hex: 0x202719)
     static let softWhite = Color(hex: 0xF3F3EC)
     static let muted = Color(hex: 0xB0B4A8)
-    static let danger = Color(hex: 0xFF8A80)
+    static let danger = Color(hex: 0xFF6B6B)
+    /// Viewer background (Android `#080908`).
+    static let stage = Color(hex: 0x080908)
+    static let trashRed = Color(hex: 0xFF476F)
+    static let heart = Color(hex: 0xFF718B)
+    static let videoBlue = Color(hex: 0x5A78FF)
+    static let moveButton = Color(hex: 0x2F362C, opacity: 0.91)
+}
+
+/// Light haptic tick, like Android's HapticFeedback.
+@MainActor
+enum Haptics {
+    static func tick() { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+    static func press() { UIImpactFeedbackGenerator(style: .medium).impactOccurred() }
 }
 
 extension Color {
@@ -25,6 +39,8 @@ extension Color {
 }
 
 struct LimeButtonStyle: ButtonStyle {
+    var cornerRadius: CGFloat = 18
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 15, weight: .semibold))
@@ -32,7 +48,7 @@ struct LimeButtonStyle: ButtonStyle {
             .padding(.horizontal, 22)
             .padding(.vertical, 15)
             .frame(maxWidth: .infinity)
-            .background(Palette.lime.opacity(configuration.isPressed ? 0.8 : 1), in: RoundedRectangle(cornerRadius: 18))
+            .background(Palette.lime.opacity(configuration.isPressed ? 0.8 : 1), in: RoundedRectangle(cornerRadius: cornerRadius))
     }
 }
 

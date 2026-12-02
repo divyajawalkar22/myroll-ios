@@ -1,4 +1,4 @@
-import AVKit
+import AVFoundation
 import Photos
 import SwiftUI
 
@@ -81,111 +81,101 @@ struct AssetImage: View {
     }
 }
 
-/// Plays a PhotoKit video when `isActive`, otherwise shows its poster frame.
-struct AssetVideoPlayer: View {
-    let asset: PHAsset
-    let isActive: Bool
 
-    @Environment(PhotoLibrary.self) private var library
-    @State private var player: AVPlayer?
-    @State private var failed = false
-
-    var body: some View {
-        ZStack {
-            AssetImage(asset: asset, contentMode: .fit, pointSize: nil)
-            if let player, isActive {
-                VideoPlayer(player: player)
-            }
-            if failed {
-                VStack(spacing: 8) {
-                    Text("Video couldn't play").font(.headline)
-                    Button("Retry") { failed = false; Task { await prepare() } }
-                        .foregroundStyle(Palette.lime)
-                }
-                .padding()
-                .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 16))
-            }
-        }
-        .task(id: isActive) {
-            if isActive {
-                await prepare()
-                player?.play()
-            } else {
-                player?.pause()
-            }
-        }
-        .onDisappear { player?.pause() }
-    }
-
-    private func prepare() async {
-        guard player == nil else { return }
-        let options = PHVideoRequestOptions()
-        options.isNetworkAccessAllowed = true
-        options.deliveryMode = .automatic
-        let item: AVPlayerItem? = await withCheckedContinuation { continuation in
-            library.imageManager.requestPlayerItem(forVideo: asset, options: options) { item, _ in
-                continuation.resume(returning: item)
-            }
-        }
-        if let item {
-            player = AVPlayer(playerItem: item)
-        } else {
-            failed = true
-        }
-    }
-}
-
-/// Square thumbnail used in every grid.
+/// Square grid cell, Android `MediaGrid` cell: radius 8, video pill bottom-right, lime heart top-right,
+/// selection ring + check circle top-left while selecting.
 struct MediaThumbnail: View {
     let item: MediaItem
+    var isSelecting = false
     var isSelected = false
+    var cornerRadius: CGFloat = 8
 
     var body: some View {
         Color.clear
             .aspectRatio(1, contentMode: .fit)
             .overlay { AssetImage(asset: item.asset) }
-            .clipped()
-            .overlay(alignment: .bottomLeading) {
-                HStack(spacing: 4) {
-                    if item.isVideo {
-                        Image(systemName: "play.fill").font(.system(size: 9))
-                        Text(Formatting.duration(item.duration)).font(.system(size: 10, weight: .semibold))
+            .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
+            .overlay(alignment: .bottomTrailing) {
+                if item.isVideo {
+                    HStack(spacing: 3) {
+                        Image(systemName: "play.fill").font(.system(size: 8)).foregroundStyle(Palette.lime)
+                        Text(Formatting.duration(item.duration)).font(.system(size: 9, weight: .medium))
                     }
-                    Spacer(minLength: 0)
-                    if item.isFavorite {
-                        Image(systemName: "heart.fill").font(.system(size: 10)).foregroundStyle(Palette.lime)
-                    }
+                    .foregroundStyle(Palette.softWhite)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 3)
+                    .background(Color(hex: 0x11130F, opacity: 0.8), in: RoundedRectangle(cornerRadius: 6))
+                    .padding(5)
                 }
-                .foregroundStyle(.white)
-                .padding(5)
-                .shadow(color: .black.opacity(0.6), radius: 2)
+            }
+            .overlay(alignment: .topTrailing) {
+                if item.isFavorite && !isSelecting {
+                    Image(systemName: "heart.fill")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Palette.lime)
+                        .shadow(color: .black.opacity(0.5), radius: 2)
+                        .padding(6)
+                }
+            }
+            .overlay(alignment: .topLeading) {
+                if isSelecting {
+                    ZStack {
+                        Circle().fill(isSelected ? Palette.lime : Color.black.opacity(0.4))
+                        if isSelected {
+                            Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(Palette.ink)
+                        } else {
+                            Circle().strokeBorder(.white, lineWidth: 1.5)
+                        }
+                    }
+                    .frame(width: 22, height: 22)
+                    .padding(6)
+                }
             }
             .overlay {
                 if isSelected {
-                    Rectangle().strokeBorder(Palette.lime, lineWidth: 3)
+                    RoundedRectangle(cornerRadius: cornerRadius).strokeBorder(Palette.lime, lineWidth: 2.5)
                 }
             }
             .contentShape(Rectangle())
+            .accessibilityLabel(item.isVideo ? "Video" : "Photo")
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 
-/// Album cover with a fallback icon.
+/// Album cover with the user's chosen cover (if any) and a fallback icon.
 struct AlbumCover: View {
     let album: MediaAlbum
+    var cornerRadius: CGFloat = 19
+    var height: CGFloat? = nil
+
+    @Environment(PhotoLibrary.self) private var library
+    @Environment(MetadataStore.self) private var metadata
+
+    private var coverAsset: PHAsset? {
+        if let id = metadata.coverID(for: album.id), let item = library.itemsByID[id] { return item.asset }
+        return album.cover
+    }
 
     var body: some View {
-        Color.clear
-            .aspectRatio(1, contentMode: .fit)
-            .overlay {
-                if let cover = album.cover {
-                    AssetImage(asset: cover, pointSize: CGSize(width: 200, height: 200))
-                } else {
-                    ZStack {
-                        Palette.panelRaised
-                        Image(systemName: "photo.on.rectangle").font(.title2).foregroundStyle(Palette.muted)
-                    }
+        Group {
+            if let height {
+                Color.clear.frame(height: height)
+            } else {
+                Color.clear.aspectRatio(1, contentMode: .fit)
+            }
+        }
+        .overlay {
+            if let coverAsset {
+                AssetImage(asset: coverAsset, pointSize: CGSize(width: 240, height: 240))
+            } else {
+                ZStack {
+                    Palette.panelRaised
+                    Image(systemName: album.isShared ? "person.2.fill" : "play.rectangle.on.rectangle")
+                        .font(.title2)
+                        .foregroundStyle(Palette.lime)
                 }
             }
-            .clipShape(RoundedRectangle(cornerRadius: 18))
+        }
+        .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
     }
 }

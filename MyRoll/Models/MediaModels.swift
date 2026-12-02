@@ -33,7 +33,9 @@ struct MediaAlbum: Identifiable, Hashable {
     var id: String { collection.localIdentifier }
     var title: String { collection.localizedTitle ?? "Untitled" }
     /// True for albums the user made (items can be added or removed). Smart albums are read-only.
-    var isEditable: Bool { collection.assetCollectionType == .album && collection.canPerform(.addContent) }
+    var isEditable: Bool { collection.assetCollectionType == .album && !isShared && collection.canPerform(.addContent) }
+    /// iCloud Shared Album (view-only for apps).
+    var isShared: Bool { collection.assetCollectionSubtype == .albumCloudShared }
 
     static func == (lhs: MediaAlbum, rhs: MediaAlbum) -> Bool {
         lhs.id == rhs.id && lhs.count == rhs.count && lhs.cover?.localIdentifier == rhs.cover?.localIdentifier
@@ -58,6 +60,8 @@ enum MediaFilter: String, CaseIterable, Identifiable {
 enum MediaSortOrder: String, CaseIterable, Identifiable {
     case newest = "Newest first", oldest = "Oldest first"
     var id: String { rawValue }
+
+    var shortLabel: String { self == .newest ? "Newest" : "Oldest" }
 
     /// `items` must already be newest first (PhotoLibrary always fetches in that order),
     /// so this avoids re-sorting large libraries on every screen update.
@@ -88,7 +92,7 @@ enum AppTab: String, CaseIterable, Identifiable {
         case .home: return "house.fill"
         case .sort: return "arrow.up.arrow.down"
         case .search: return "magnifyingglass"
-        case .albums: return "rectangle.stack.fill"
+        case .albums: return "play.rectangle.on.rectangle.fill"
         case .you: return "person.fill"
         }
     }

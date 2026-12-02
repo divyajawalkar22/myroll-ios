@@ -10,7 +10,7 @@ final class GrantPhotoAccessUITests: XCTestCase {
         app.launchArguments += ["-screenshotOnboardingSeen", "YES"]
         app.launch()
 
-        let allow = app.buttons["Allow photo access"]
+        let allow = app.buttons["allow-photo-access"]
         XCTAssertTrue(allow.waitForExistence(timeout: 15), "Permission screen should be visible")
         allow.tap()
 
@@ -28,7 +28,7 @@ final class GrantPhotoAccessUITests: XCTestCase {
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.80)).tap()
         }
 
-        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 15), "App should show the tabs after access is granted")
+        XCTAssertTrue(app.buttons["tab-home"].waitForExistence(timeout: 15), "App should show the tabs after access is granted")
     }
 
     private func findAllowButton(in apps: [XCUIApplication]) -> XCUIElement? {

@@ -48,3 +48,42 @@ final class FormattingTests: XCTestCase {
         XCTAssertEqual(days.map(\.count), [2, 0, 1, 0, 0, 0, 0])
     }
 }
+
+final class PortedLogicTests: XCTestCase {
+    private var utc: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        return calendar
+    }
+
+    private func day(_ y: Int, _ m: Int, _ d: Int) -> Date {
+        utc.date(from: DateComponents(year: y, month: m, day: d, hour: 12))!
+    }
+
+    func testDayGroupLabels() {
+        let now = day(2026, 12, 2)
+        XCTAssertEqual(DayGroup.label(for: day(2026, 12, 2), now: now, calendar: utc), "Today")
+        XCTAssertEqual(DayGroup.label(for: day(2026, 12, 1), now: now, calendar: utc), "Yesterday")
+        XCTAssertEqual(DayGroup.label(for: day(2026, 3, 3), now: now, calendar: utc), "Tue, 3 March")
+        XCTAssertEqual(DayGroup.label(for: day(2024, 3, 3), now: now, calendar: utc), "Sun, 3 March 2024")
+        XCTAssertEqual(DayGroup.label(for: nil, now: now, calendar: utc), "Earlier")
+    }
+
+    func testWeekWindowAndTitles() {
+        let now = day(2026, 12, 2)
+        let window = Timeline.week(endingDaysAgo: 14, now: now, calendar: utc)
+        XCTAssertEqual(utc.dateComponents([.month, .day], from: window.end), DateComponents(month: 11, day: 18))
+        XCTAssertEqual(utc.dateComponents([.month, .day], from: window.start), DateComponents(month: 11, day: 12))
+        XCTAssertEqual(Timeline.weekTitle(weeksAgo: 0, start: window.start, end: window.end, calendar: utc), "This week")
+        XCTAssertEqual(Timeline.weekTitle(weeksAgo: 1, start: window.start, end: window.end, calendar: utc), "Last week")
+        XCTAssertEqual(Timeline.weekTitle(weeksAgo: 2, start: window.start, end: window.end, calendar: utc), "12 Nov – 18 Nov")
+    }
+
+    func testTagNormalizationMatchesAndroid() {
+        let long = String(repeating: "a", count: 40)
+        XCTAssertEqual(
+            MetadataStore.normalizeTags(["  Travel ", "travel", "", "Birthday", long]),
+            ["Travel", "Birthday", String(repeating: "a", count: 32)]
+        )
+    }
+}

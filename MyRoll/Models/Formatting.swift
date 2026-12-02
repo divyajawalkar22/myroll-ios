@@ -81,6 +81,29 @@ enum Timeline {
             .sorted { ($0.year, $0.month) > ($1.year, $1.month) }
     }
 
+    /// Rolling 7-day window ending `endingDaysAgo` days before today (Android week navigation).
+    static func week(endingDaysAgo: Int, now: Date = Date(), calendar: Calendar = .current) -> (start: Date, end: Date) {
+        let today = calendar.startOfDay(for: now)
+        let end = calendar.date(byAdding: .day, value: -endingDaysAgo, to: today) ?? today
+        let start = calendar.date(byAdding: .day, value: -6, to: end) ?? end
+        return (start, end)
+    }
+
+    /// "This week", "Last week", or "3 Mar – 9 Mar".
+    static func weekTitle(weeksAgo: Int, start: Date, end: Date, calendar: Calendar = .current) -> String {
+        switch weeksAgo {
+        case 0: return "This week"
+        case 1: return "Last week"
+        default:
+            let formatter = DateFormatter()
+            formatter.calendar = calendar
+            formatter.timeZone = calendar.timeZone
+            formatter.locale = Locale(identifier: "en_GB")
+            formatter.dateFormat = "d MMM"
+            return "\(formatter.string(from: start)) – \(formatter.string(from: end))"
+        }
+    }
+
     /// Counts per day for the 7 days starting at `weekStart` (Android `galleryActivityForWeek`).
     static func dailyCounts(dates: [Date], weekStart: Date, calendar: Calendar = .current) -> [DayCount] {
         let start = calendar.startOfDay(for: weekStart)

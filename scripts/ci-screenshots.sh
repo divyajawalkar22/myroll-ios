@@ -26,7 +26,7 @@ if [ "$PHASE" = "before" ]; then
   xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 || true
   xcrun simctl addmedia "$UDID" ci/sample-media/* || true
   xcrun simctl install "$UDID" "$APP"
-  shot 01-permission
+  shot 01-permission -screenshotOnboardingSeen YES
 else
   shot 02-onboarding -screenshotOnboardingSeen NO
   shot 03-home -screenshotOnboardingSeen YES -screenshotTab home
@@ -34,5 +34,5 @@ else
   shot 05-search -screenshotOnboardingSeen YES -screenshotTab search
   shot 06-albums -screenshotOnboardingSeen YES -screenshotTab albums
   shot 07-you -screenshotOnboardingSeen YES -screenshotTab you
-  shot 08-viewer -screenshotOnboardingSeen YES -screenshotTab sort -screenshotOpenViewer YES
+  shot 08-sort-grid -screenshotOnboardingSeen YES -screenshotTab sort -screenshotGridMode YES
 fi

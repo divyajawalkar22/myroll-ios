@@ -19,6 +19,11 @@ final class PhotoLibrary {
     private(set) var itemsByID: [String: MediaItem] = [:]
     private(set) var userAlbums: [MediaAlbum] = []
     private(set) var smartAlbums: [MediaAlbum] = []
+    /// iCloud Shared Albums. iOS keeps these outside the main library, so they are fetched separately.
+    /// Apps can view them but cannot favorite, delete or move their items.
+    private(set) var sharedAlbums: [MediaAlbum] = []
+    /// Original file names by asset id, built in the background the first time Search needs them.
+    private(set) var fileNames: [String: String] = [:]
     /// Increments after every reload so views can refetch derived data (e.g. album contents).
     private(set) var revision = 0
     /// MyRoll Trash: asset id -> date trashed. iOS apps cannot restore from "Recently Deleted",
@@ -29,6 +34,8 @@ final class PhotoLibrary {
     let imageManager = PHCachingImageManager()
     @ObservationIgnored private var observer: LibraryObserver?
     @ObservationIgnored private var reloadTask: Task<Void, Never>?
+    @ObservationIgnored private var isIndexingNames = false
+    @ObservationIgnored private var albumNameCache: [String: String] = [:]
     private let defaults = UserDefaults.standard
 
     private enum Keys {
@@ -122,7 +129,42 @@ final class PhotoLibrary {
         ]
         .flatMap { fetchCollections(type: .smartAlbum, subtype: $0) }
         .filter { $0.count > 0 }
+        sharedAlbums = fetchCollections(type: .album, subtype: .albumCloudShared)
+        albumNameCache = [:]
         revision += 1
+    }
+
+    func isTrashed(_ id: String) -> Bool { trashed[id] != nil }
+
+    /// Name of the first user album containing the item, shown as "In {album}" in the viewer.
+    func albumName(for item: MediaItem) -> String? {
+        if let cached = albumNameCache[item.id] { return cached.isEmpty ? nil : cached }
+        let collections = PHAssetCollection.fetchAssetCollectionsContaining(item.asset, with: .album, options: nil)
+        let name = collections.firstObject?.localizedTitle ?? ""
+        albumNameCache[item.id] = name
+        return name.isEmpty ? nil : name
+    }
+
+    /// Builds the file-name index used by Search. Runs once in the background.
+    func buildFileNameIndex() {
+        guard !isIndexingNames, fileNames.count < allItems.count else { return }
+        isIndexingNames = true
+        let assets = allItems.map(\.asset)
+        Task.detached(priority: .utility) { [weak self] in
+            var names: [String: String] = [:]
+            names.reserveCapacity(assets.count)
+            for asset in assets {
+                if let name = PHAssetResource.assetResources(for: asset).first?.originalFilename {
+                    names[asset.localIdentifier] = name
+                }
+            }
+            await self?.finishIndexing(names)
+        }
+    }
+
+    private func finishIndexing(_ names: [String: String]) {
+        fileNames = names
+        isIndexingNames = false
     }
 
     private func refreshVisibleItems() {
@@ -183,7 +225,7 @@ final class PhotoLibrary {
     }
 
     func album(withID id: String) -> MediaAlbum? {
-        userAlbums.first { $0.id == id } ?? smartAlbums.first { $0.id == id }
+        userAlbums.first { $0.id == id } ?? sharedAlbums.first { $0.id == id } ?? smartAlbums.first { $0.id == id }
     }
 
     private func markRecent(_ album: MediaAlbum) {
