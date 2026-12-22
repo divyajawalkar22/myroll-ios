@@ -31,7 +31,8 @@ struct MyRollTabBar: View {
 private struct TabBarItem: View {
     let tab: AppTab
     @Environment(AppRouter.self) private var router
-    @State private var bounces = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var iconScale: CGFloat = 1
 
     private var isSelected: Bool { router.selectedTab == tab }
 
@@ -53,7 +54,7 @@ private struct TabBarItem: View {
         }
         .buttonStyle(.plain)
         .animation(.easeInOut(duration: 0.2), value: isSelected)
-        .onChange(of: isSelected) { if isSelected { bounces += 1 } }
+        .onChange(of: isSelected) { if isSelected { bounce() } }
         .accessibilityLabel(tab.title)
         .accessibilityIdentifier("tab-\(tab.rawValue)")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -71,7 +72,18 @@ private struct TabBarItem: View {
             Image(systemName: isSelected ? tab.selectedIcon : tab.icon)
                 .font(.system(size: 21, weight: .medium))
                 .foregroundStyle(Palette.softWhite)
-                .symbolEffect(.bounce, value: bounces)
+                .scaleEffect(iconScale)
+        }
+    }
+
+    /// A plain resize instead of `symbolEffect(.bounce)`: the symbol effect makes iOS prepare
+    /// graphics code on the main thread the first time, which can hold up the tap.
+    private func bounce() {
+        guard !reduceMotion else { return }
+        withAnimation(.easeOut(duration: 0.1)) {
+            iconScale = 1.15
+        } completion: {
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.5)) { iconScale = 1 }
         }
     }
 }
