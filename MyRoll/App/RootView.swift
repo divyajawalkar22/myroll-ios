@@ -3,10 +3,12 @@ import SwiftUI
 /// App start, matching Android `MainActivity`: splash → demo guide (first launch) → photo access → tabs.
 struct RootView: View {
     @Environment(PhotoLibrary.self) private var library
+    @Environment(MetadataStore.self) private var metadata
     @AppStorage("hasSeenOnboarding") private var hasSeenOnboarding = false
     @AppStorage("hasLaunchedBefore") private var hasLaunchedBefore = false
     @Environment(\.scenePhase) private var scenePhase
     @State private var showSplash = true
+    @State private var identity = IdentityKeeper()
 
     var body: some View {
         ZStack {
@@ -33,6 +35,7 @@ struct RootView: View {
             // The user may have changed photo access in iOS Settings.
             if scenePhase == .active { library.refreshAccessStatus() }
         }
+        .task(id: library.revision) { await identity.sync(library: library, metadata: metadata) }
     }
 }
 

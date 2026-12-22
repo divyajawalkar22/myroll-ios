@@ -26,9 +26,9 @@ final class PhotoLibrary {
     private(set) var fileNames: [String: String] = [:]
     /// Increments after every reload so views can refetch derived data (e.g. album contents).
     private(set) var revision = 0
-    /// MyRoll Trash: asset id -> date trashed. iOS apps cannot restore from "Recently Deleted",
+    /// MyRoll Trash. iOS apps cannot restore from "Recently Deleted",
     /// so MyRoll keeps its own recoverable trash and only deletes for real when the user empties it.
-    private(set) var trashed: [String: Date] = [:]
+    private(set) var trash = TrashLedger()
     private(set) var recentAlbumIDs: [String] = []
 
     let imageManager = PHCachingImageManager()
@@ -39,16 +39,11 @@ final class PhotoLibrary {
     private let defaults = UserDefaults.standard
 
     private enum Keys {
-        static let trash = "myroll.trash.v1"
         static let recentAlbums = "myroll.recentAlbums.v1"
     }
 
     init() {
         access = Self.map(PHPhotoLibrary.authorizationStatus(for: .readWrite))
-        if let data = defaults.data(forKey: Keys.trash),
-           let decoded = try? JSONDecoder().decode([String: Date].self, from: data) {
-            trashed = decoded
-        }
         recentAlbumIDs = defaults.stringArray(forKey: Keys.recentAlbums) ?? []
         if canRead { start() }
     }
@@ -114,12 +109,6 @@ final class PhotoLibrary {
         for item in list { byID[item.id] = item }
         itemsByID = byID
 
-        // Forget trash entries for items that no longer exist (deleted elsewhere).
-        let stale = trashed.keys.filter { byID[$0] == nil }
-        if !stale.isEmpty {
-            for id in stale { trashed.removeValue(forKey: id) }
-            saveTrash()
-        }
         refreshVisibleItems()
 
         userAlbums = fetchCollections(type: .album, subtype: .albumRegular)
@@ -134,7 +123,7 @@ final class PhotoLibrary {
         revision += 1
     }
 
-    func isTrashed(_ id: String) -> Bool { trashed[id] != nil }
+    func isTrashed(_ id: String) -> Bool { trash.contains(id) }
 
     /// Name of the first user album containing the item, shown as "In {album}" in the viewer.
     func albumName(for item: MediaItem) -> String? {
@@ -168,7 +157,7 @@ final class PhotoLibrary {
     }
 
     private func refreshVisibleItems() {
-        items = trashed.isEmpty ? allItems : allItems.filter { trashed[$0.id] == nil }
+        items = trash.entries.isEmpty ? allItems : allItems.filter { !trash.contains($0.id) }
     }
 
     private static func mediaOptions() -> PHFetchOptions {
@@ -196,7 +185,7 @@ final class PhotoLibrary {
         let result = PHAsset.fetchAssets(in: album.collection, options: Self.mediaOptions())
         var list: [MediaItem] = []
         result.enumerateObjects { asset, _, _ in
-            if self.trashed[asset.localIdentifier] == nil { list.append(MediaItem(asset: asset)) }
+            if !self.trash.contains(asset.localIdentifier) { list.append(MediaItem(asset: asset)) }
         }
         return list
     }
@@ -234,31 +223,54 @@ final class PhotoLibrary {
     }
 
     /// Adds items to `destination`, and removes them from `source` when it is an editable album.
-    /// This is the iOS version of Android's "move to folder".
-    func move(_ items: [MediaItem], from source: MediaAlbum?, to destination: MediaAlbum) async throws {
-        let assets = items.map(\.asset) as NSArray
-        let destinationCollection = destination.collection
+    /// This is the iOS version of Android's "move to folder". Pass the result to `undoMove`.
+    @discardableResult
+    func move(_ items: [MediaItem], from source: MediaAlbum?, to destination: MediaAlbum) async throws -> MoveRecord {
         let sourceCollection = (source?.isEditable == true && source?.id != destination.id) ? source?.collection : nil
-        try await PHPhotoLibrary.shared().performChanges {
-            PHAssetCollectionChangeRequest(for: destinationCollection)?.addAssets(assets)
-            if let sourceCollection {
-                PHAssetCollectionChangeRequest(for: sourceCollection)?.removeAssets(assets)
-            }
-        }
+        let plan = MovePlan.make(
+            itemIDs: items.map(\.id),
+            destinationIDs: Self.assetIDs(in: destination.collection),
+            sourceIDs: sourceCollection.map { Self.assetIDs(in: $0) }
+        )
+        let assets = Dictionary(items.map { ($0.id, $0.asset) }, uniquingKeysWith: { first, _ in first })
+        let record = MoveRecord(
+            added: plan.added.compactMap { assets[$0] },
+            removed: plan.removed.compactMap { assets[$0] },
+            destination: destination.collection,
+            source: sourceCollection
+        )
+        try await Self.change(
+            adding: record.added, to: record.destination, removing: record.removed, from: record.source
+        )
         markRecent(destination)
+        return record
     }
 
-    /// Reverses `move`.
-    func undoMove(_ items: [MediaItem], from source: MediaAlbum?, to destination: MediaAlbum) async throws {
-        let assets = items.map(\.asset) as NSArray
-        let destinationCollection = destination.collection
-        let sourceCollection = (source?.isEditable == true && source?.id != destination.id) ? source?.collection : nil
+    /// Reverses exactly what `move` changed.
+    func undoMove(_ record: MoveRecord) async throws {
+        try await Self.change(
+            adding: record.removed, to: record.source, removing: record.added, from: record.destination
+        )
+    }
+
+    private static func change(
+        adding added: [PHAsset], to target: PHAssetCollection?, removing removed: [PHAsset], from origin: PHAssetCollection?
+    ) async throws {
+        guard !(added.isEmpty && removed.isEmpty) else { return }
         try await PHPhotoLibrary.shared().performChanges {
-            PHAssetCollectionChangeRequest(for: destinationCollection)?.removeAssets(assets)
-            if let sourceCollection {
-                PHAssetCollectionChangeRequest(for: sourceCollection)?.addAssets(assets)
+            if let target, !added.isEmpty {
+                PHAssetCollectionChangeRequest(for: target)?.addAssets(added as NSArray)
+            }
+            if let origin, !removed.isEmpty {
+                PHAssetCollectionChangeRequest(for: origin)?.removeAssets(removed as NSArray)
             }
         }
+    }
+
+    private static func assetIDs(in collection: PHAssetCollection) -> Set<String> {
+        var ids = Set<String>()
+        PHAsset.fetchAssets(in: collection, options: nil).enumerateObjects { asset, _, _ in ids.insert(asset.localIdentifier) }
+        return ids
     }
 
     func createAlbum(named name: String) async throws -> MediaAlbum? {
@@ -278,21 +290,18 @@ final class PhotoLibrary {
 
     var trashedItems: [MediaItem] {
         allItems
-            .filter { trashed[$0.id] != nil }
-            .sorted { (trashed[$0.id] ?? .distantPast) > (trashed[$1.id] ?? .distantPast) }
+            .filter { trash.contains($0.id) }
+            .sorted { (trash.date(of: $0.id) ?? .distantPast) > (trash.date(of: $1.id) ?? .distantPast) }
     }
 
     func moveToTrash(_ items: [MediaItem]) {
-        let now = Date()
-        for item in items { trashed[item.id] = now }
-        saveTrash()
+        trash.add(items.map(\.id))
         refreshVisibleItems()
         revision += 1
     }
 
     func restore(_ items: [MediaItem]) {
-        for item in items { trashed.removeValue(forKey: item.id) }
-        saveTrash()
+        trash.remove(items.map(\.id))
         refreshVisibleItems()
         revision += 1
     }
@@ -304,15 +313,29 @@ final class PhotoLibrary {
         try await PHPhotoLibrary.shared().performChanges {
             PHAssetChangeRequest.deleteAssets(assets)
         }
-        for item in items { trashed.removeValue(forKey: item.id) }
-        saveTrash()
+        trash.remove(items.map(\.id))
         reload()
     }
 
-    private func saveTrash() {
-        if let data = try? JSONEncoder().encode(trashed) {
-            defaults.set(data, forKey: Keys.trash)
-        }
+    // MARK: Moving to a new iPhone
+
+    /// Every photo and album id saved by this class.
+    var referencedIDs: Set<String> { Set(trash.entries.keys).union(recentAlbumIDs) }
+
+    /// Every photo and album id that exists on this iPhone now.
+    var presentIDs: Set<String> {
+        var ids = Set(itemsByID.keys)
+        for album in userAlbums + smartAlbums + sharedAlbums { ids.insert(album.id) }
+        return ids
+    }
+
+    /// Follows photos and albums whose id changed.
+    func remapIDs(_ map: [String: String]) {
+        trash.remap(map)
+        recentAlbumIDs = IdentityLinks.remapList(recentAlbumIDs, using: map)
+        defaults.set(recentAlbumIDs, forKey: Keys.recentAlbums)
+        refreshVisibleItems()
+        revision += 1
     }
 
     // MARK: Sharing
@@ -342,6 +365,14 @@ final class PhotoLibrary {
 enum LibraryError: LocalizedError {
     case noFile
     var errorDescription: String? { "This item has no file that can be shared." }
+}
+
+/// What a move changed, so undo can reverse exactly that.
+struct MoveRecord {
+    let added: [PHAsset]
+    let removed: [PHAsset]
+    let destination: PHAssetCollection
+    let source: PHAssetCollection?
 }
 
 /// Holds a value written inside a PhotoKit change block.

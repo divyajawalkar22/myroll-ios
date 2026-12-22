@@ -57,6 +57,30 @@ final class MetadataStore {
         }
     }
 
+    // MARK: Moving to a new iPhone
+
+    /// Every photo and album id saved in this file.
+    var referencedIDs: Set<String> {
+        var ids = Set(tagsByItem.keys)
+        ids.formUnion(albumCovers.keys)
+        ids.formUnion(albumCovers.values)
+        ids.formUnion(albumOrder)
+        if let avatarID { ids.insert(avatarID) }
+        return ids
+    }
+
+    /// Follows photos and albums whose id changed.
+    func remapIDs(_ map: [String: String]) {
+        tagsByItem = IdentityLinks.remapKeys(tagsByItem, using: map) { existing, moved in
+            Self.normalizeTags(existing + moved)
+        }
+        albumCovers = IdentityLinks.remapKeys(albumCovers, using: map) { existing, _ in existing }
+            .mapValues { map[$0] ?? $0 }
+        albumOrder = IdentityLinks.remapList(albumOrder, using: map)
+        avatarID = avatarID.map { map[$0] ?? $0 }
+        save()
+    }
+
     // MARK: Tags
 
     /// Trims, limits to 32 characters and removes case-insensitive duplicates (same rules as Android).

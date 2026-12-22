@@ -395,7 +395,7 @@ struct MediaStage<Header: View>: View {
         Task {
             defer { isBusy = false }
             do {
-                try await library.move([item], from: source, to: album)
+                let record = try await library.move([item], from: source, to: album)
                 if leavesList {
                     let next = nextID(afterRemoving: index)
                     direction = 1
@@ -404,8 +404,12 @@ struct MediaStage<Header: View>: View {
                 }
                 toast = Toast(message: "Moved to \(album.title)") {
                     Task {
-                        try? await library.undoMove([item], from: source, to: album)
-                        toast = Toast(message: "Move undone")
+                        do {
+                            try await library.undoMove(record)
+                            toast = Toast(message: "Move undone")
+                        } catch {
+                            errorMessage = "Couldn't undo the move. \(error.localizedDescription)"
+                        }
                     }
                 }
             } catch {

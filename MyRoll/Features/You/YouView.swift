@@ -111,7 +111,7 @@ struct YouView: View {
             chip("Favorites", selected: !showsTrash) { showsTrash = false }
             chip("Trash", selected: showsTrash) { showsTrash = true }
             Spacer()
-            let count = showsTrash ? library.trashed.count : library.favorites.count
+            let count = showsTrash ? library.trashedItems.count : library.favorites.count
             NavigationLink(value: showsTrash ? YouRoute.trash : YouRoute.favorites) {
                 Text("See all (\(count))").font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.lime)
             }
