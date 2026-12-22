@@ -11,33 +11,33 @@ final class GrantPhotoAccessUITests: XCTestCase {
         app.launch()
 
         let allow = app.buttons["allow-photo-access"]
-        XCTAssertTrue(allow.waitForExistence(timeout: 15), "Permission screen should be visible")
+        XCTAssertTrue(allow.waitForExistence(timeout: 30), "Permission screen should be visible")
         XCTAssertEqual(allow.label, "Continue")
         XCTAssertFalse(app.buttons["photo-access-not-now"].exists, "Apple allows no way around its own prompt")
         allow.tap()
 
-        // Let the prompt appear and finish loading its photo previews (they change the layout).
-        sleep(8)
-
+        // The prompt can take a while on a busy simulator. Never tap by position: a wrong tap refuses access for good.
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        if let button = findAllowButton(in: [app, springboard]) {
-            print("MYROLL-UITEST: tapping '\(button.label)' found by label")
-            button.tap()
-        } else {
-            print("MYROLL-UITEST: Allow button not found by label. App tree:\n\(app.debugDescription)")
+        guard let button = waitForAllowButton(in: [springboard, app], timeout: 90) else {
             print("MYROLL-UITEST: SpringBoard tree:\n\(springboard.debugDescription)")
-            // "Allow Full Access" is the middle of three buttons, about 80% down the screen.
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.80)).tap()
+            return XCTFail("Apple's photo prompt did not appear")
         }
+        // Its photo previews change the layout while they load.
+        sleep(3)
+        print("MYROLL-UITEST: tapping '\(button.label)'")
+        button.tap()
 
-        XCTAssertTrue(app.buttons["tab-home"].waitForExistence(timeout: 15), "App should show the tabs after access is granted")
+        XCTAssertTrue(app.buttons["tab-home"].waitForExistence(timeout: 30), "App should show the tabs after access is granted")
     }
 
-    private func findAllowButton(in apps: [XCUIApplication]) -> XCUIElement? {
+    private func waitForAllowButton(in apps: [XCUIApplication], timeout: TimeInterval) -> XCUIElement? {
         let predicate = NSPredicate(format: "label IN %@", allowLabels)
-        for app in apps {
-            let match = app.descendants(matching: .button).matching(predicate).firstMatch
-            if match.exists { return match }
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            for app in apps {
+                let match = app.buttons.matching(predicate).firstMatch
+                if match.waitForExistence(timeout: 2) { return match }
+            }
         }
         return nil
     }

@@ -44,9 +44,14 @@ jobs:
       - name: Build app and tests
         run: |
           set -o pipefail
+          # Sample photos are slow to add on a fresh simulator, so that happens beside the build.
+          bash scripts/ci-screenshots.sh media "${{ steps.sim.outputs.udid }}" > media.log 2>&1 &
+          MEDIA=$!
           $XCB -destination "id=${{ steps.sim.outputs.udid }}" build-for-testing \
             | tee xcodebuild.log | grep -E "error:|\*\* (TEST BUILD|BUILD) (SUCCEEDED|FAILED)" || true
           grep -q "\*\* TEST BUILD SUCCEEDED \*\*" xcodebuild.log
+          wait $MEDIA || { cat media.log; exit 1; }
+          cat media.log
 
       - name: Run unit tests
         run: |

@@ -50,6 +50,16 @@ struct PermissionLandingView: View {
             }
             .scrollBounceBehavior(.basedOnSize)
         }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            HStack(spacing: 6) {
+                Image("MyRollLogo").resizable().scaledToFit().frame(width: 34, height: 34)
+                Text("MyRoll").scaledFont(24, weight: .bold)
+                Spacer()
+            }
+            .padding(.horizontal, 24)
+            .padding(.top, 8)
+            .accessibilityElement(children: .combine)
+        }
         .safeAreaInset(edge: .bottom, spacing: 0) { buttons }
         .background {
             LinearGradient(colors: [Palette.revealGlow, Palette.ink, Palette.ink], startPoint: .top, endPoint: .bottom)

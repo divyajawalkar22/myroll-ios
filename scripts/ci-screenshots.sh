@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Screenshots the app on a simulator for CI.
 # Usage:
-#   scripts/ci-screenshots.sh before <udid> <path-to-MyRoll.app>   # install, add sample media, shoot the permission screen
+#   scripts/ci-screenshots.sh media  <udid>                        # wait for the simulator and add sample media
+#   scripts/ci-screenshots.sh before <udid> <path-to-MyRoll.app>   # install, shoot the permission screen
 #   scripts/ci-screenshots.sh after  <udid>                        # after the UI test granted photo access
 set -euo pipefail
 PHASE="$1"
@@ -19,13 +20,20 @@ shot() {
   echo "Saved $OUT/$name.png"
 }
 
-if [ "$PHASE" = "before" ]; then
-  APP="$3"
-  xcrun simctl boot "$UDID" 2>/dev/null || true
+step() { echo "$(date +%T) $*"; }
+
+if [ "$PHASE" = "media" ]; then
+  step "Waiting for the simulator"
   xcrun simctl bootstatus "$UDID" -b
+  step "Adding sample media"
+  xcrun simctl addmedia "$UDID" ci/sample-media/*
+  step "Sample media added"
+elif [ "$PHASE" = "before" ]; then
+  APP="$3"
   xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 || true
-  xcrun simctl addmedia "$UDID" ci/sample-media/* || true
+  step "Installing"
   xcrun simctl install "$UDID" "$APP"
+  step "Installed"
   shot 01-permission -screenshotOnboardingSeen YES
 else
   shot 02-onboarding -screenshotOnboardingSeen NO
