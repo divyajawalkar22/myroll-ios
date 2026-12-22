@@ -12,7 +12,7 @@ struct SplashView: View {
 
     var body: some View {
         ZStack {
-            RadialGradient(colors: [Color(hex: 0x344321), Palette.ink], center: .center, startRadius: 10, endRadius: 420)
+            RadialGradient(colors: [Palette.revealGlow, Palette.ink], center: .center, startRadius: 10, endRadius: 420)
                 .ignoresSafeArea()
             HStack(spacing: 12) {
                 Image("MyRollLogo")
@@ -22,7 +22,7 @@ struct SplashView: View {
                     .scaleEffect(logoScale)
                 if showWordmark {
                     Text("MyRoll")
-                        .font(.system(size: 38, weight: .bold))
+                        .scaledFont(38, weight: .bold)
                         .foregroundStyle(.white)
                         .transition(.move(edge: .leading).combined(with: .opacity))
                 }
@@ -54,14 +54,14 @@ struct PermissionLandingView: View {
             Spacer()
             Image("MyRollLogo").resizable().scaledToFit().frame(width: 60, height: 60)
             Text(denied ? "Photo access is off" : "Your gallery, ready to scroll")
-                .font(.system(size: 28, weight: .bold))
+                .scaledFont(28, weight: .bold)
                 .multilineTextAlignment(.center)
                 .padding(.top, 22)
             Text(denied
                  ? "Turn on access in Settings › MyRoll › Photos to see your photos and videos in MyRoll."
                  : "Allow access to see your photos and videos in MyRoll.")
-                .font(.system(size: 15))
-                .foregroundStyle(Color(hex: 0xB8BCB1))
+                .scaledFont(15)
+                .foregroundStyle(Palette.mutedWarm)
                 .multilineTextAlignment(.center)
                 .padding(.top, 10)
             Button(denied ? "Open Settings" : "Allow") {
@@ -75,7 +75,7 @@ struct PermissionLandingView: View {
             .accessibilityIdentifier("allow-photo-access")
             .padding(.top, 28)
             Text("You can choose which photos to share with MyRoll.")
-                .font(.system(size: 12))
+                .scaledFont(12)
                 .foregroundStyle(Palette.muted)
                 .padding(.top, 12)
             Spacer()
@@ -134,7 +134,7 @@ struct DemoGuideView: View {
                     VStack {
                         Spacer()
                         Text(hint)
-                            .font(.system(size: 13, weight: .medium))
+                            .scaledFont(13, weight: .medium)
                             .padding(.horizontal, 14)
                             .padding(.vertical, 10)
                             .background(Palette.panelRaised, in: RoundedRectangle(cornerRadius: 10))
@@ -161,20 +161,20 @@ struct DemoGuideView: View {
     private var topBar: some View {
         HStack(spacing: 10) {
             Text("DEMO")
-                .font(.system(size: 10, weight: .bold))
+                .scaledFont(10, weight: .bold)
                 .foregroundStyle(Palette.ink)
                 .padding(.horizontal, 7)
                 .padding(.vertical, 4)
                 .background(Palette.lime, in: RoundedRectangle(cornerRadius: 6))
             VStack(alignment: .leading, spacing: 2) {
-                Text("MyRoll quick guide").font(.system(size: 14, weight: .semibold))
+                Text("MyRoll quick guide").scaledFont(14, weight: .semibold)
                 Text("Sample photos · \(tabName) \(step + 1) of \(Self.steps.count)")
-                    .font(.system(size: 11))
+                    .scaledFont(11)
                     .foregroundStyle(Palette.muted)
             }
             Spacer()
             Button("Skip demo", action: onFinished)
-                .font(.system(size: 13, weight: .medium))
+                .scaledFont(13, weight: .medium)
                 .foregroundStyle(Palette.muted)
         }
         .padding(.horizontal, 16)
@@ -185,7 +185,7 @@ struct DemoGuideView: View {
     private var bottomPanel: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(Self.steps[step].text)
-                .font(.system(size: 14))
+                .scaledFont(14)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
             HStack {
@@ -196,7 +196,7 @@ struct DemoGuideView: View {
                 Button(step == Self.steps.count - 1 ? "Finish demo" : "Next step") {
                     if step == Self.steps.count - 1 { onFinished() } else { go(to: step + 1) }
                 }
-                .font(.system(size: 14, weight: .semibold))
+                .scaledFont(14, weight: .semibold)
                 .foregroundStyle(Palette.ink)
                 .padding(.horizontal, 18)
                 .frame(minHeight: 44)
@@ -258,12 +258,12 @@ struct DemoGuideView: View {
                             .padding(.leading, 18)
                     }
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(current.title).font(.system(size: 14, weight: .medium))
-                        Text("Sample photo").font(.system(size: 11)).foregroundStyle(Palette.muted)
+                        Text(current.title).scaledFont(14, weight: .medium)
+                        Text("Sample photo").scaledFont(11).foregroundStyle(Palette.muted)
                     }
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
-                    .background(Color(hex: 0x10130F, opacity: 0.6), in: RoundedRectangle(cornerRadius: 14))
+                    .background(Palette.ink.opacity(0.6), in: RoundedRectangle(cornerRadius: 14))
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                     .padding(12)
 
@@ -312,13 +312,13 @@ struct DemoGuideView: View {
             .frame(height: 50)
             .background(Palette.panel, in: RoundedRectangle(cornerRadius: 15))
             if searchText.count >= 8 {
-                Text("1 match").font(.system(size: 12)).foregroundStyle(Palette.muted)
+                Text("1 match").scaledFont(12).foregroundStyle(Palette.muted)
                 guideImage("guide_birthday")
                     .frame(width: 120, height: 120)
                     .clipShape(RoundedRectangle(cornerRadius: 8))
                     .overlay(alignment: .bottomLeading) {
                         Text("Birthday day")
-                            .font(.system(size: 10, weight: .semibold))
+                            .scaledFont(10, weight: .semibold)
                             .padding(5)
                             .background(Palette.lime, in: Capsule())
                             .foregroundStyle(Palette.ink)
@@ -334,11 +334,11 @@ struct DemoGuideView: View {
         VStack(alignment: .leading, spacing: 16) {
             ZStack(alignment: .bottomLeading) {
                 guideImage("guide_travel").frame(height: 176).clipped()
-                LinearGradient(colors: [.clear, Color(hex: 0x11130F, opacity: 0.87)], startPoint: .top, endPoint: .bottom)
+                LinearGradient(colors: [.clear, Palette.ink.opacity(0.87)], startPoint: .top, endPoint: .bottom)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("✦ DAILY MEMORY").font(.system(size: 9, weight: .bold)).foregroundStyle(Palette.lime)
-                    Text("Mountain lake").font(.system(size: 15, weight: .semibold))
-                    Text("1 year ago today").font(.system(size: 11)).foregroundStyle(Palette.muted)
+                    Text("✦ DAILY MEMORY").scaledFont(9, weight: .bold).foregroundStyle(Palette.lime)
+                    Text("Mountain lake").scaledFont(15, weight: .semibold)
+                    Text("1 year ago today").scaledFont(11).foregroundStyle(Palette.muted)
                 }
                 .padding(14)
             }
@@ -366,7 +366,7 @@ struct DemoGuideView: View {
                 Text("Trash").padding(.horizontal, 14).padding(.vertical, 8)
                     .background(Palette.panel, in: Capsule()).foregroundStyle(Palette.muted)
             }
-            .font(.system(size: 13, weight: .semibold))
+            .scaledFont(13, weight: .semibold)
             HStack(spacing: 4) {
                 ForEach(samples.filter(\.favorite)) { sample in
                     guideImage(sample.id).frame(width: 110, height: 110).clipShape(RoundedRectangle(cornerRadius: 8))

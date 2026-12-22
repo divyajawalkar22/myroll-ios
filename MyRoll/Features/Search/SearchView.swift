@@ -126,13 +126,13 @@ struct SearchView: View {
                     Text(library.fileNames.isEmpty && !library.items.isEmpty
                          ? "Getting file names ready…"
                          : "No matches. Try a file name, an album, or a tag you’ve added.")
-                        .font(.system(size: 13))
+                        .scaledFont(13)
                         .foregroundStyle(Palette.muted)
                         .padding(.horizontal, 16)
                         .padding(.top, 20)
                 } else {
                     Text("\(results.count) match\(results.count == 1 ? "" : "es")")
-                        .font(.system(size: 12))
+                        .scaledFont(12)
                         .foregroundStyle(Palette.muted)
                         .padding(.horizontal, 16)
                     MediaGrid(items: results, selection: $noSelection, grouped: false) { item in
@@ -158,7 +158,7 @@ struct SearchView: View {
 
             if index.years.isEmpty {
                 Text("Add photos to your phone to explore the timeline.")
-                    .font(.system(size: 13))
+                    .scaledFont(13)
                     .foregroundStyle(Palette.muted)
                     .padding(.top, 40)
                 Spacer()
@@ -181,7 +181,7 @@ struct SearchView: View {
             withAnimation(.easeInOut(duration: 0.2)) { mode = value }
         } label: {
             Text(title)
-                .font(.system(size: 13, weight: .semibold))
+                .scaledFont(13, weight: .semibold)
                 .foregroundStyle(selected ? Palette.softWhite : Palette.muted)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 9)
@@ -214,7 +214,7 @@ struct SearchView: View {
     private func railPill(_ text: String, selected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(text)
-                .font(.system(size: 12, weight: selected ? .bold : .medium))
+                .scaledFont(12, weight: selected ? .bold : .medium)
                 .foregroundStyle(selected ? Palette.ink : Palette.softWhite)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 8)
@@ -242,7 +242,7 @@ struct SearchView: View {
             if let month = selectedMonth.flatMap({ months.contains($0) ? $0 : nil }) ?? months.first {
                 let days = index.days(in: year, month: month)
                 if days.isEmpty {
-                    Text("No photos for this month.").font(.system(size: 13)).foregroundStyle(Palette.muted)
+                    Text("No photos for this month.").scaledFont(13).foregroundStyle(Palette.muted)
                 } else {
                     LazyVGrid(columns: columns, spacing: 10) {
                         ForEach(days, id: \.self) { d in
@@ -288,10 +288,10 @@ private struct DateTile: View {
             Color.clear.overlay {
                 if let cover { AssetImage(asset: cover.asset, pointSize: CGSize(width: 200, height: 122)) } else { Palette.panelRaised }
             }
-            LinearGradient(colors: [.clear, Color(hex: 0x11130F, opacity: 0.87)], startPoint: .center, endPoint: .bottom)
+            LinearGradient(colors: [.clear, Palette.ink.opacity(0.87)], startPoint: .center, endPoint: .bottom)
             VStack(alignment: .leading, spacing: 1) {
-                Text(label).font(.system(size: 17, weight: .bold))
-                Text("\(count) item\(count == 1 ? "" : "s")").font(.system(size: 11)).foregroundStyle(Palette.muted)
+                Text(label).scaledFont(17, weight: .bold)
+                Text("\(count) item\(count == 1 ? "" : "s")").scaledFont(11).foregroundStyle(Palette.muted)
             }
             .padding(10)
         }

@@ -34,7 +34,7 @@ struct AlbumsView: View {
                     if !library.sharedAlbums.isEmpty {
                         SectionLabel(text: "Shared albums · \(library.sharedAlbums.count)").padding(.top, 12)
                         Text("From iCloud Shared Albums. You can view and share these; iOS doesn't let apps change them.")
-                            .font(.system(size: 11))
+                            .scaledFont(11)
                             .foregroundStyle(Palette.muted)
                         asGrid ? AnyView(albumGrid(library.sharedAlbums, reorderable: false))
                                : AnyView(albumList(library.sharedAlbums, reorderable: false))
@@ -73,8 +73,8 @@ struct AlbumsView: View {
     private var header: some View {
         HStack(alignment: .center, spacing: 6) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Albums").font(.system(size: 23, weight: .semibold))
-                Text("\(albums.count) album\(albums.count == 1 ? "" : "s")").font(.system(size: 12)).foregroundStyle(Palette.muted)
+                Text("Albums").scaledFont(23, weight: .semibold)
+                Text("\(albums.count) album\(albums.count == 1 ? "" : "s")").scaledFont(12).foregroundStyle(Palette.muted)
             }
             Spacer()
             if asGrid {
@@ -90,7 +90,7 @@ struct AlbumsView: View {
             }
             Button { showCreate = true } label: {
                 Image(systemName: "plus")
-                    .font(.system(size: 15, weight: .bold))
+                    .scaledFont(15, weight: .bold)
                     .foregroundStyle(Palette.ink)
                     .frame(width: 36, height: 36)
                     .background(Palette.lime, in: Circle())
@@ -102,7 +102,7 @@ struct AlbumsView: View {
     private func iconButton(_ icon: String, label: String, enabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: icon)
-                .font(.system(size: 15, weight: .medium))
+                .scaledFont(15, weight: .medium)
                 .foregroundStyle(enabled ? Palette.softWhite : Palette.muted.opacity(0.4))
                 .frame(width: 36, height: 36)
                 .background(Palette.panel, in: Circle())
@@ -120,10 +120,10 @@ struct AlbumsView: View {
                     VStack(alignment: .leading, spacing: 5) {
                         AlbumCover(album: album, cornerRadius: columns == 3 ? 14 : 19, height: coverHeight)
                         Text(album.title)
-                            .font(.system(size: columns == 3 ? 12 : 14, weight: .semibold))
+                            .scaledFont(columns == 3 ? 12 : 14, weight: .semibold)
                             .lineLimit(1)
                         Text("\(album.count) items")
-                            .font(.system(size: columns == 3 ? 10 : 12))
+                            .scaledFont(columns == 3 ? 10 : 12)
                             .foregroundStyle(Palette.muted)
                     }
                     .foregroundStyle(Palette.softWhite)
@@ -141,13 +141,13 @@ struct AlbumsView: View {
                     HStack(spacing: 12) {
                         AlbumCover(album: album, cornerRadius: 15).frame(width: 62, height: 62)
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(album.title).font(.system(size: 15, weight: .semibold)).lineLimit(1)
+                            Text(album.title).scaledFont(15, weight: .semibold).lineLimit(1)
                             Text("\(album.count) items\(album.isShared ? " · Shared" : "")")
-                                .font(.system(size: 12))
+                                .scaledFont(12)
                                 .foregroundStyle(Palette.muted)
                         }
                         Spacer()
-                        Image(systemName: "chevron.right").font(.system(size: 12)).foregroundStyle(Palette.muted)
+                        Image(systemName: "chevron.right").scaledFont(12).foregroundStyle(Palette.muted)
                     }
                     .foregroundStyle(Palette.softWhite)
                     .contentShape(Rectangle())
@@ -228,7 +228,7 @@ struct AlbumDetailView: View {
                 } label: {
                     Label("Sort this album", systemImage: "play.fill")
                         .labelStyle(.titleAndIcon)
-                        .font(.system(size: 13, weight: .semibold))
+                        .scaledFont(13, weight: .semibold)
                 }
                 .disabled(items.isEmpty)
             }
@@ -257,20 +257,20 @@ struct CoverPickerSheet: View {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Album cover").font(.system(size: 22, weight: .semibold))
-                        Text("Choose a photo from \(album.title)").font(.system(size: 13)).foregroundStyle(Palette.muted)
+                        Text("Album cover").scaledFont(22, weight: .semibold)
+                        Text("Choose a photo from \(album.title)").scaledFont(13).foregroundStyle(Palette.muted)
                     }
                     Spacer()
                     Button("Use default") {
                         metadata.setCover(nil, for: album.id)
                         dismiss()
                     }
-                    .font(.system(size: 13, weight: .semibold))
+                    .scaledFont(13, weight: .semibold)
                     .foregroundStyle(Palette.lime)
                 }
                 if photos.isEmpty {
                     Text("This album has no photos to use as a cover yet.")
-                        .font(.system(size: 13))
+                        .scaledFont(13)
                         .foregroundStyle(Palette.muted)
                         .padding(.vertical, 30)
                 } else {
@@ -284,7 +284,7 @@ struct CoverPickerSheet: View {
                                     .overlay(alignment: .topTrailing) {
                                         if metadata.coverID(for: album.id) == item.id {
                                             Image(systemName: "checkmark.circle.fill")
-                                                .font(.system(size: 20))
+                                                .scaledFont(20)
                                                 .foregroundStyle(Palette.lime)
                                                 .padding(5)
                                         }

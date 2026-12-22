@@ -27,6 +27,8 @@ struct MyRollApp: App {
                 .environment(router)
                 .preferredColorScheme(.dark)
                 .tint(Palette.lime)
+                // Above this size, fixed-height controls would cut off their text.
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         }
     }
 }

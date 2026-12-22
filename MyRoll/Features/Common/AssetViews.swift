@@ -98,20 +98,20 @@ struct MediaThumbnail: View {
             .overlay(alignment: .bottomTrailing) {
                 if item.isVideo {
                     HStack(spacing: 3) {
-                        Image(systemName: "play.fill").font(.system(size: 8)).foregroundStyle(Palette.lime)
-                        Text(Formatting.duration(item.duration)).font(.system(size: 9, weight: .medium))
+                        Image(systemName: "play.fill").scaledFont(8).foregroundStyle(Palette.lime)
+                        Text(Formatting.duration(item.duration)).scaledFont(9, weight: .medium)
                     }
                     .foregroundStyle(Palette.softWhite)
                     .padding(.horizontal, 5)
                     .padding(.vertical, 3)
-                    .background(Color(hex: 0x11130F, opacity: 0.8), in: RoundedRectangle(cornerRadius: 6))
+                    .background(Palette.ink.opacity(0.8), in: RoundedRectangle(cornerRadius: 6))
                     .padding(5)
                 }
             }
             .overlay(alignment: .topTrailing) {
                 if item.isFavorite && !isSelecting {
                     Image(systemName: "heart.fill")
-                        .font(.system(size: 12))
+                        .scaledFont(12)
                         .foregroundStyle(Palette.lime)
                         .shadow(color: .black.opacity(0.5), radius: 2)
                         .padding(6)
@@ -122,7 +122,7 @@ struct MediaThumbnail: View {
                     ZStack {
                         Circle().fill(isSelected ? Palette.lime : Color.black.opacity(0.4))
                         if isSelected {
-                            Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(Palette.ink)
+                            Image(systemName: "checkmark").scaledFont(11, weight: .bold).foregroundStyle(Palette.ink)
                         } else {
                             Circle().strokeBorder(.white, lineWidth: 1.5)
                         }

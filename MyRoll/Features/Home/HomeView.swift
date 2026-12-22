@@ -60,7 +60,7 @@ struct HomeView: View {
             Image("MyRollLogo").resizable().scaledToFit().frame(width: 36, height: 36)
             VStack(alignment: .leading, spacing: 5) {
                 Text(Formatting.greeting(hour: Calendar.current.component(.hour, from: Date()), name: profileName))
-                    .font(.system(size: 20, weight: .bold))
+                    .scaledFont(20, weight: .bold)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                 HStack(spacing: 6) {
@@ -71,8 +71,8 @@ struct HomeView: View {
             Spacer()
             Button { router.continueSorting() } label: {
                 HStack(spacing: 5) {
-                    Image(systemName: "play.rectangle.on.rectangle.fill").font(.system(size: 12))
-                    Text("Sort").font(.system(size: 12, weight: .bold))
+                    Image(systemName: "play.rectangle.on.rectangle.fill").scaledFont(12)
+                    Text("Sort").scaledFont(12, weight: .bold)
                 }
                 .foregroundStyle(Palette.ink)
                 .padding(.horizontal, 12)
@@ -85,7 +85,7 @@ struct HomeView: View {
 
     private func pill(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: 10, weight: .medium))
+            .scaledFont(10, weight: .medium)
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
             .background(Palette.panelRaised, in: Capsule())
@@ -130,20 +130,20 @@ struct HomeView: View {
             ZStack(alignment: .bottomLeading) {
                 Color.clear.overlay { AssetImage(asset: memory.item.asset, pointSize: CGSize(width: 400, height: 200)) }
                 LinearGradient(
-                    colors: [.clear, Color.black.opacity(0.4), Color(hex: 0x11130F, opacity: 0.87)],
+                    colors: [.clear, Color.black.opacity(0.4), Palette.ink.opacity(0.87)],
                     startPoint: .top, endPoint: .bottom
                 )
                 VStack(alignment: .leading, spacing: 4) {
                     Text("✦ DAILY MEMORY")
-                        .font(.system(size: 9, weight: .bold))
+                        .scaledFont(9, weight: .bold)
                         .foregroundStyle(Palette.ink)
                         .padding(.horizontal, 7)
                         .padding(.vertical, 3)
                         .background(Palette.lime, in: Capsule())
                     Text(library.fileNames[memory.item.id] ?? memory.item.originalFileName())
-                        .font(.system(size: 15, weight: .semibold))
+                        .scaledFont(15, weight: .semibold)
                         .lineLimit(1)
-                    Text(memory.subtitle).font(.system(size: 11)).foregroundStyle(Palette.muted)
+                    Text(memory.subtitle).scaledFont(11).foregroundStyle(Palette.muted)
                 }
                 .padding(14)
             }
@@ -156,7 +156,7 @@ struct HomeView: View {
                 withAnimation { memorySeed += 1 }
             } label: {
                 Image(systemName: "shuffle")
-                    .font(.system(size: 13, weight: .semibold))
+                    .scaledFont(13, weight: .semibold)
                     .frame(width: 34, height: 34)
                     .background(Color.black.opacity(0.45), in: Circle())
             }
@@ -197,7 +197,7 @@ struct HomeView: View {
             }
             if library.userAlbums.isEmpty {
                 Text("Your albums will appear here after you organize media.")
-                    .font(.system(size: 12))
+                    .scaledFont(12)
                     .foregroundStyle(Palette.muted)
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -206,8 +206,8 @@ struct HomeView: View {
                             NavigationLink(value: HomeRoute.album(album.id)) {
                                 VStack(spacing: 5) {
                                     AlbumCover(album: album, cornerRadius: 22).frame(width: 72, height: 72)
-                                    Text(album.title).font(.system(size: 11, weight: .medium)).lineLimit(1)
-                                    Text("\(album.count) items").font(.system(size: 10)).foregroundStyle(Palette.muted)
+                                    Text(album.title).scaledFont(11, weight: .medium).lineLimit(1)
+                                    Text("\(album.count) items").scaledFont(10).foregroundStyle(Palette.muted)
                                 }
                                 .frame(width: 76)
                             }
@@ -221,10 +221,10 @@ struct HomeView: View {
 
     private func sectionHeader<Trailing: View>(_ title: String, @ViewBuilder trailing: () -> Trailing) -> some View {
         HStack {
-            Text(title).font(.system(size: 18, weight: .semibold))
+            Text(title).scaledFont(18, weight: .semibold)
             Spacer()
             trailing()
-                .font(.system(size: 13, weight: .semibold))
+                .scaledFont(13, weight: .semibold)
                 .foregroundStyle(Palette.lime)
         }
     }
@@ -236,8 +236,8 @@ struct StatTile: View {
 
     var body: some View {
         VStack(spacing: 3) {
-            Text(value).font(.system(size: 18, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6)
-            Text(label).font(.system(size: 11)).foregroundStyle(Palette.muted)
+            Text(value).scaledFont(18, weight: .semibold).lineLimit(1).minimumScaleFactor(0.6)
+            Text(label).scaledFont(11).foregroundStyle(Palette.muted)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 12)
@@ -264,16 +264,16 @@ private struct WeeklyActivityCard: View {
                 Spacer()
                 VStack(spacing: 2) {
                     Text(Timeline.weekTitle(weeksAgo: weeksAgo, start: window.start, end: window.end))
-                        .font(.system(size: 15, weight: .semibold))
+                        .scaledFont(15, weight: .semibold)
                     Text("Tap a day to open those photos and videos")
-                        .font(.system(size: 10))
+                        .scaledFont(10)
                         .foregroundStyle(Palette.muted)
                 }
                 Spacer()
                 navButton("chevron.right", enabled: weeksAgo > 0) { weeksAgo = max(0, weeksAgo - 1) }
                     .accessibilityLabel("Next week")
                 Text("\(total)")
-                    .font(.system(size: 21, weight: .semibold))
+                    .scaledFont(21, weight: .semibold)
                     .foregroundStyle(Palette.lime)
                     .frame(minWidth: 30, alignment: .trailing)
             }
@@ -281,13 +281,13 @@ private struct WeeklyActivityCard: View {
                 ForEach(days) { day in
                     let barView = VStack(spacing: 5) {
                         Text(day.count > 0 ? "\(day.count)" : "-")
-                            .font(.system(size: 10, weight: .semibold))
+                            .scaledFont(10, weight: .semibold)
                             .foregroundStyle(day.count > 0 ? Palette.lime : Palette.muted.opacity(0.35))
                         RoundedRectangle(cornerRadius: 8)
                             .fill(day.count > 0 ? Palette.lime : Palette.panelRaised)
                             .frame(height: 88 * (day.count > 0 ? max(0.18, CGFloat(day.count) / CGFloat(maxCount)) : 0.08))
                         Text(day.date.formatted(.dateTime.weekday(.abbreviated)))
-                            .font(.system(size: 10, weight: day.count > 0 ? .semibold : .regular))
+                            .scaledFont(10, weight: day.count > 0 ? .semibold : .regular)
                             .foregroundStyle(day.count > 0 ? Palette.softWhite : Palette.muted)
                     }
                     .frame(maxWidth: .infinity)
@@ -309,7 +309,7 @@ private struct WeeklyActivityCard: View {
     private func navButton(_ icon: String, enabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: icon)
-                .font(.system(size: 13, weight: .semibold))
+                .scaledFont(13, weight: .semibold)
                 .foregroundStyle(enabled ? Palette.softWhite : Palette.panelRaised)
                 .frame(width: 30, height: 30)
                 .background(Palette.panelRaised.opacity(enabled ? 1 : 0.4), in: Circle())

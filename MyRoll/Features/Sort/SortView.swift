@@ -125,7 +125,7 @@ struct SortView: View {
                 if !gridMode {
                     Button { withAnimation { immersive = true } } label: {
                         Image(systemName: "arrow.up.left.and.arrow.down.right")
-                            .font(.system(size: 16, weight: .semibold))
+                            .scaledFont(16, weight: .semibold)
                             .frame(width: 36, height: 36)
                     }
                     .accessibilityLabel("Full screen")
@@ -157,9 +157,9 @@ struct SortView: View {
     private func scopeChip(title: String, selected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 4) {
-                Text(title).font(.system(size: 11, weight: selected ? .bold : .medium)).lineLimit(1)
+                Text(title).scaledFont(11, weight: selected ? .bold : .medium).lineLimit(1)
                 if selected && title != "All" {
-                    Image(systemName: "xmark").font(.system(size: 9, weight: .bold))
+                    Image(systemName: "xmark").scaledFont(9, weight: .bold)
                 }
             }
             .foregroundStyle(selected ? Palette.ink : Palette.softWhite)

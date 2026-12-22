@@ -119,10 +119,10 @@ struct MediaGrid: View {
                         cells(group.items)
                     } header: {
                         HStack {
-                            Text(group.label).font(.system(size: 14, weight: .semibold))
+                            Text(group.label).scaledFont(14, weight: .semibold)
                             Spacer()
                             Text("\(group.items.count) item\(group.items.count == 1 ? "" : "s")")
-                                .font(.system(size: 11))
+                                .scaledFont(11)
                                 .foregroundStyle(Palette.muted)
                         }
                         .padding(.horizontal, 6)
@@ -192,23 +192,23 @@ struct SelectionActionBar: View {
         VStack(spacing: 10) {
             HStack {
                 Button(action: onClose) {
-                    Image(systemName: "xmark").font(.system(size: 14, weight: .semibold)).frame(width: 32, height: 32)
+                    Image(systemName: "xmark").scaledFont(14, weight: .semibold).frame(width: 32, height: 32)
                 }
                 .accessibilityLabel("Cancel selection")
                 Text("\(count) selected")
-                    .font(.system(size: 15, weight: .bold))
+                    .scaledFont(15, weight: .bold)
                     .foregroundStyle(Palette.lime)
                 Spacer()
                 Button(count == total ? "Deselect all" : "Select all", action: onSelectAll)
-                    .font(.system(size: 12, weight: .semibold))
+                    .scaledFont(12, weight: .semibold)
                     .foregroundStyle(Palette.lime)
             }
             HStack {
                 ForEach(actions) { action in
                     Button(action: action.perform) {
                         VStack(spacing: 4) {
-                            Image(systemName: action.icon).font(.system(size: 20))
-                            Text(action.title).font(.system(size: 11))
+                            Image(systemName: action.icon).scaledFont(20)
+                            Text(action.title).scaledFont(11)
                         }
                         .foregroundStyle(action.isDestructive ? Palette.danger : Palette.softWhite)
                         .frame(maxWidth: .infinity)
@@ -266,12 +266,12 @@ struct MediaLibraryScreen: View {
             VStack(alignment: .leading, spacing: 4) {
                 if let subtitle {
                     Text(selection.isEmpty ? subtitle : "Tap items to select")
-                        .font(.system(size: 12))
+                        .scaledFont(12)
                         .foregroundStyle(selection.isEmpty ? Palette.muted : Palette.lime)
                 }
                 if isTrash {
                     Text("Items here are hidden in MyRoll only. Long-press to select, then restore them or delete them from your iPhone. Deleted items stay in Photos › Recently Deleted for 30 days.")
-                        .font(.system(size: 12))
+                        .scaledFont(12)
                         .foregroundStyle(Palette.muted)
                         .padding(.top, 4)
                 }
@@ -429,13 +429,13 @@ struct EmptyState: View {
     var body: some View {
         VStack(spacing: 14) {
             Image(systemName: icon)
-                .font(.system(size: 28))
+                .scaledFont(28)
                 .foregroundStyle(Palette.lime)
                 .frame(width: 66, height: 66)
                 .background(Palette.panelRaised, in: Circle())
-            Text(title).font(.system(size: 20, weight: .semibold))
+            Text(title).scaledFont(20, weight: .semibold)
             Text(message)
-                .font(.system(size: 13))
+                .scaledFont(13)
                 .foregroundStyle(Palette.muted)
                 .multilineTextAlignment(.center)
             if let actionTitle, let action {
@@ -475,18 +475,18 @@ struct ToastView: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            Text(toast.message).font(.system(size: 14, weight: .medium)).lineLimit(2)
+            Text(toast.message).scaledFont(14, weight: .medium).lineLimit(2)
             Spacer(minLength: 0)
             if let undo = toast.undo {
                 Button("Undo") {
                     undo()
                     onDismiss()
                 }
-                .font(.system(size: 14, weight: .semibold))
+                .scaledFont(14, weight: .semibold)
                 .foregroundStyle(Palette.lime)
             }
             Button(action: onDismiss) {
-                Image(systemName: "xmark").font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.lime)
+                Image(systemName: "xmark").scaledFont(12, weight: .semibold).foregroundStyle(Palette.lime)
             }
             .accessibilityLabel("Dismiss")
         }
@@ -508,9 +508,9 @@ struct HeaderPill: View {
 
     var body: some View {
         HStack(spacing: 5) {
-            if let icon { Image(systemName: icon).font(.system(size: 13, weight: .semibold)) }
-            Text(title).font(.system(size: 12, weight: highlighted ? .semibold : .medium))
-            if let trailingIcon { Image(systemName: trailingIcon).font(.system(size: 10, weight: .semibold)) }
+            if let icon { Image(systemName: icon).scaledFont(13, weight: .semibold) }
+            Text(title).scaledFont(12, weight: highlighted ? .semibold : .medium)
+            if let trailingIcon { Image(systemName: trailingIcon).scaledFont(10, weight: .semibold) }
         }
         .foregroundStyle(highlighted ? Palette.ink : Palette.softWhite)
         .padding(.horizontal, 10)
@@ -608,12 +608,12 @@ struct AlbumPickerSheet: View {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Move to album").font(.system(size: 22, weight: .semibold))
-                        Text("Choose where this item belongs").font(.system(size: 13)).foregroundStyle(Palette.muted)
+                        Text("Move to album").scaledFont(22, weight: .semibold)
+                        Text("Choose where this item belongs").scaledFont(13).foregroundStyle(Palette.muted)
                     }
                     Spacer()
                     Button { showCreate = true } label: {
-                        Label("New", systemImage: "plus").font(.system(size: 14, weight: .semibold))
+                        Label("New", systemImage: "plus").scaledFont(14, weight: .semibold)
                     }
                     .foregroundStyle(Palette.lime)
                 }
@@ -621,7 +621,7 @@ struct AlbumPickerSheet: View {
 
                 SectionLabel(text: "Recent albums")
                 if recent.isEmpty {
-                    Text("Your albums will show up here.").font(.system(size: 13)).foregroundStyle(Palette.muted)
+                    Text("Your albums will show up here.").scaledFont(13).foregroundStyle(Palette.muted)
                 } else {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 16) {
@@ -629,7 +629,7 @@ struct AlbumPickerSheet: View {
                                 Button { pick(album) } label: {
                                     VStack(spacing: 6) {
                                         AlbumCover(album: album, cornerRadius: 32).frame(width: 64, height: 64)
-                                        Text(album.title).font(.system(size: 11)).lineLimit(1)
+                                        Text(album.title).scaledFont(11).lineLimit(1)
                                     }
                                     .frame(width: 72)
                                 }
@@ -662,8 +662,8 @@ struct AlbumPickerSheet: View {
                             Button { pick(album) } label: {
                                 VStack(alignment: .leading, spacing: 6) {
                                     AlbumCover(album: album, cornerRadius: 12, height: 92)
-                                    Text(album.title).font(.system(size: 12, weight: .medium)).lineLimit(1)
-                                    Text("\(album.count) items").font(.system(size: 10)).foregroundStyle(Palette.muted)
+                                    Text(album.title).scaledFont(12, weight: .medium).lineLimit(1)
+                                    Text("\(album.count) items").scaledFont(10).foregroundStyle(Palette.muted)
                                 }
                                 .padding(8)
                                 .background(Palette.panelRaised, in: RoundedRectangle(cornerRadius: 15))
@@ -678,8 +678,8 @@ struct AlbumPickerSheet: View {
                                 HStack(spacing: 12) {
                                     AlbumCover(album: album, cornerRadius: 14).frame(width: 52, height: 52)
                                     VStack(alignment: .leading, spacing: 2) {
-                                        Text(album.title).font(.system(size: 14))
-                                        Text("\(album.count) items").font(.system(size: 11)).foregroundStyle(Palette.muted)
+                                        Text(album.title).scaledFont(14)
+                                        Text("\(album.count) items").scaledFont(11).foregroundStyle(Palette.muted)
                                     }
                                     Spacer()
                                     Image(systemName: "arrow.right").foregroundStyle(Palette.muted)

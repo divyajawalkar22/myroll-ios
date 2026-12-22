@@ -1,22 +1,62 @@
 import SwiftUI
 import UIKit
 
-/// MyRoll colors, matching the Android app's Theme.kt.
+/// MyRoll colors, matching Android `core/designsystem/Color.kt`.
 enum Palette {
-    static let ink = Color(hex: 0x11130F)
-    static let panel = Color(hex: 0x1A1D18)
-    static let panelRaised = Color(hex: 0x252920)
-    static let lime = Color(hex: 0xC8F36A)
-    static let limeDeep = Color(hex: 0x202719)
-    static let softWhite = Color(hex: 0xF3F3EC)
-    static let muted = Color(hex: 0xB0B4A8)
+    // Surfaces
+    static let ink = Color(hex: 0x0A0A0B)
+    static let panel = Color(hex: 0x17171A)
+    static let panelRaised = Color(hex: 0x2A2A2F)
+    /// Viewer background.
+    static let stage = Color(hex: 0x050506)
+    /// Glow behind the logo on the launch screen.
+    static let revealGlow = Color(hex: 0x3A4619)
+
+    // Accent. Text on lime is always `onLime`.
+    static let lime = Color(hex: 0xD4FF3F)
+    static let onLime = ink
+
+    // Text
+    static let softWhite = Color(hex: 0xF5F5F2)
+    static let muted = Color(hex: 0xA3A3AB)
+    static let mutedWarm = Color(hex: 0xB4B4BB)
+
+    // Status and media
+    static let heart = Color(hex: 0xFF3B5C)
+    static let error = Color(hex: 0xFF8B9B)
     static let danger = Color(hex: 0xFF6B6B)
-    /// Viewer background (Android `#080908`).
-    static let stage = Color(hex: 0x080908)
     static let trashRed = Color(hex: 0xFF476F)
-    static let heart = Color(hex: 0xFF718B)
     static let videoBlue = Color(hex: 0x5A78FF)
-    static let moveButton = Color(hex: 0x2F362C, opacity: 0.91)
+    static let moveButton = panelRaised.opacity(0.91)
+}
+
+/// Text and icons that follow the text size chosen in iOS Settings.
+private struct ScaledFont: ViewModifier {
+    @ScaledMetric private var size: CGFloat
+    private let weight: Font.Weight
+
+    init(size: CGFloat, weight: Font.Weight) {
+        let style: Font.TextStyle = switch size {
+        case ..<13: .caption
+        case ..<16: .subheadline
+        case ..<18: .body
+        case ..<24: .title3
+        default: .title
+        }
+        _size = ScaledMetric(wrappedValue: size, relativeTo: style)
+        self.weight = weight
+    }
+
+    func body(content: Content) -> some View {
+        content.font(.system(size: size, weight: weight))
+    }
+}
+
+extension View {
+    /// A system font of `size` at the default text size, growing and shrinking with Dynamic Type.
+    func scaledFont(_ size: CGFloat, weight: Font.Weight = .regular) -> some View {
+        modifier(ScaledFont(size: size, weight: weight))
+    }
 }
 
 /// Light haptic tick, like Android's HapticFeedback.
@@ -43,8 +83,8 @@ struct LimeButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 15, weight: .semibold))
-            .foregroundStyle(Palette.limeDeep)
+            .scaledFont(15, weight: .semibold)
+            .foregroundStyle(Palette.onLime)
             .padding(.horizontal, 22)
             .padding(.vertical, 15)
             .frame(maxWidth: .infinity)
@@ -56,7 +96,7 @@ struct SectionLabel: View {
     let text: String
     var body: some View {
         Text(text.uppercased())
-            .font(.system(size: 10, weight: .bold))
+            .scaledFont(10, weight: .bold)
             .kerning(1.6)
             .foregroundStyle(Palette.muted)
     }

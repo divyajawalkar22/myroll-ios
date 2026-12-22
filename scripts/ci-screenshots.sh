@@ -35,4 +35,8 @@ else
   shot 06-albums -screenshotOnboardingSeen YES -screenshotTab albums
   shot 07-you -screenshotOnboardingSeen YES -screenshotTab you
   shot 08-sort-grid -screenshotOnboardingSeen YES -screenshotTab sort -screenshotGridMode YES
+  xcrun simctl ui "$UDID" content_size accessibility-medium
+  shot 09-home-large-text -screenshotOnboardingSeen YES -screenshotTab home
+  shot 10-you-large-text -screenshotOnboardingSeen YES -screenshotTab you
+  xcrun simctl ui "$UDID" content_size large
 fi

@@ -74,7 +74,7 @@ struct MediaStage<Header: View>: View {
                         withAnimation { isImmersive = false }
                     } label: {
                         Image(systemName: "arrow.down.right.and.arrow.up.left")
-                            .font(.system(size: 18, weight: .semibold))
+                            .scaledFont(18, weight: .semibold)
                             .frame(width: 48, height: 48)
                             .background(Color.black.opacity(0.6), in: Circle())
                     }
@@ -248,12 +248,12 @@ struct MediaStage<Header: View>: View {
 
     private func detailsCard(_ item: MediaItem) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(fileTitle(item)).font(.system(size: 14, weight: .medium)).lineLimit(1)
-            Text(detailLine(item)).font(.system(size: 11)).foregroundStyle(Palette.muted).lineLimit(1)
+            Text(fileTitle(item)).scaledFont(14, weight: .medium).lineLimit(1)
+            Text(detailLine(item)).scaledFont(11).foregroundStyle(Palette.muted).lineLimit(1)
             let tags = metadata.tags(for: item.id)
             if !tags.isEmpty {
                 Text(tags.map { "#\($0)" }.joined(separator: "  "))
-                    .font(.system(size: 11, weight: .medium))
+                    .scaledFont(11, weight: .medium)
                     .foregroundStyle(Palette.lime)
                     .lineLimit(1)
             }
@@ -261,7 +261,7 @@ struct MediaStage<Header: View>: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(hex: 0x10130F, opacity: 0.6), in: RoundedRectangle(cornerRadius: 14))
+        .background(Palette.ink.opacity(0.6), in: RoundedRectangle(cornerRadius: 14))
     }
 
     private func actionRail(_ item: MediaItem) -> some View {
@@ -285,11 +285,11 @@ struct MediaStage<Header: View>: View {
     private var moveButton: some View {
         VStack(spacing: 4) {
             Image(systemName: "paperplane.fill")
-                .font(.system(size: 21))
+                .scaledFont(21)
                 .foregroundStyle(Palette.lime)
                 .frame(width: 50, height: 50)
                 .background(Palette.moveButton, in: Circle())
-            Text("Move").font(.system(size: 10, weight: .medium))
+            Text("Move").scaledFont(10, weight: .medium)
         }
         .shadow(color: .black.opacity(0.35), radius: 4)
         .contentShape(Rectangle())
@@ -446,11 +446,11 @@ struct RailButton: View {
         Button(action: action) {
             VStack(spacing: 4) {
                 Image(systemName: icon)
-                    .font(.system(size: 21))
+                    .scaledFont(21)
                     .foregroundStyle(tint)
                     .frame(width: size, height: size)
                     .background(background, in: Circle())
-                Text(title).font(.system(size: 10, weight: .medium)).foregroundStyle(Palette.softWhite)
+                Text(title).scaledFont(10, weight: .medium).foregroundStyle(Palette.softWhite)
             }
             .shadow(color: .black.opacity(0.35), radius: 4)
         }
@@ -465,8 +465,8 @@ struct ReleaseToTrashPill: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Image(systemName: "xmark").font(.system(size: 12, weight: .bold))
-            Text("RELEASE TO TRASH").font(.system(size: 10, weight: .bold)).kerning(0.5)
+            Image(systemName: "xmark").scaledFont(12, weight: .bold)
+            Text("RELEASE TO TRASH").scaledFont(10, weight: .bold).kerning(0.5)
         }
         .foregroundStyle(.white)
         .padding(.horizontal, 12)
@@ -501,19 +501,19 @@ struct MovePalette: View {
             }
             target(id: "all", title: "All") {
                 Image(systemName: "folder")
-                    .font(.system(size: 20))
+                    .scaledFont(20)
                     .foregroundStyle(Palette.lime)
                     .frame(width: 50, height: 50)
                     .background(Palette.panelRaised, in: Circle())
             }
             Button(action: onClose) {
-                Image(systemName: "xmark").font(.system(size: 12, weight: .semibold)).frame(width: 30, height: 30)
+                Image(systemName: "xmark").scaledFont(12, weight: .semibold).frame(width: 30, height: 30)
             }
             .accessibilityLabel("Close")
         }
         .padding(.horizontal, 6)
         .padding(.vertical, 7)
-        .background(Color(hex: 0x1A1D18, opacity: 0.95), in: Capsule())
+        .background(Palette.panel.opacity(0.95), in: Capsule())
         .shadow(color: .black.opacity(0.5), radius: 12)
     }
 
@@ -522,7 +522,7 @@ struct MovePalette: View {
             content()
                 .overlay(Circle().strokeBorder(Palette.lime, lineWidth: hovered == id ? 2 : 0))
                 .scaleEffect(hovered == id ? 1.08 : 1)
-            Text(title).font(.system(size: 9)).lineLimit(1)
+            Text(title).scaledFont(9).lineLimit(1)
         }
         .frame(width: 56)
         .background(
@@ -636,7 +636,7 @@ struct StageVideoView: View {
             if player == nil && !failed {
                 Button { Task { await start() } } label: {
                     Image(systemName: "play.fill")
-                        .font(.system(size: 30))
+                        .scaledFont(30)
                         .frame(width: 66, height: 66)
                         .background(Color.black.opacity(0.45), in: Circle())
                 }
@@ -644,14 +644,14 @@ struct StageVideoView: View {
             }
             if let feedbackIcon {
                 Image(systemName: feedbackIcon)
-                    .font(.system(size: 30))
+                    .scaledFont(30)
                     .frame(width: 70, height: 70)
-                    .background(Color(hex: 0x0D100B, opacity: 0.6), in: Circle())
+                    .background(Palette.ink.opacity(0.6), in: Circle())
                     .transition(.opacity)
             }
             if failed {
                 VStack(spacing: 8) {
-                    Text("Video couldn't play").font(.system(size: 14, weight: .semibold))
+                    Text("Video couldn't play").scaledFont(14, weight: .semibold)
                     Button("Retry") { failed = false; Task { await start() } }.foregroundStyle(Palette.lime)
                 }
                 .padding()
@@ -669,24 +669,24 @@ struct StageVideoView: View {
     private var controls: some View {
         VStack(alignment: .leading, spacing: 6) {
             Spacer()
-            Text(title).font(.system(size: 14, weight: .semibold)).lineLimit(1)
-            Text(subtitle).font(.system(size: 11)).foregroundStyle(Palette.muted).lineLimit(1)
+            Text(title).scaledFont(14, weight: .semibold).lineLimit(1)
+            Text(subtitle).scaledFont(11).foregroundStyle(Palette.muted).lineLimit(1)
             if player != nil {
                 HStack(spacing: 10) {
                     Button { togglePlay() } label: {
-                        Image(systemName: isPlaying ? "pause.fill" : "play.fill").font(.system(size: 16)).frame(width: 42, height: 42)
+                        Image(systemName: isPlaying ? "pause.fill" : "play.fill").scaledFont(16).frame(width: 42, height: 42)
                     }
                     .accessibilityLabel(isPlaying ? "Pause" : "Play")
-                    Text(Formatting.duration(current)).font(.system(size: 11)).monospacedDigit()
+                    Text(Formatting.duration(current)).scaledFont(11).monospacedDigit()
                     Slider(value: Binding(get: { current }, set: { seek(to: $0) }), in: 0...max(duration, 0.1))
                         .tint(Palette.lime)
-                    Text(Formatting.duration(duration)).font(.system(size: 11)).monospacedDigit()
+                    Text(Formatting.duration(duration)).scaledFont(11).monospacedDigit()
                     Menu {
                         ForEach([Float(0.5), 1, 1.5, 2], id: \.self) { value in
                             Button(value == 1 ? "Normal speed" : "\(value.formatted())× speed") { setSpeed(value) }
                         }
                     } label: {
-                        Text("\(speed.formatted())×").font(.system(size: 12, weight: .semibold))
+                        Text("\(speed.formatted())×").scaledFont(12, weight: .semibold)
                     }
                 }
             }

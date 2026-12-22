@@ -70,8 +70,8 @@ struct YouView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Change profile photo")
             VStack(alignment: .leading, spacing: 3) {
-                Text(profileName.isEmpty ? "Your space" : profileName).font(.system(size: 22, weight: .semibold)).lineLimit(1)
-                Text("\(library.items.count) items in gallery").font(.system(size: 12)).foregroundStyle(Palette.muted)
+                Text(profileName.isEmpty ? "Your space" : profileName).scaledFont(22, weight: .semibold).lineLimit(1)
+                Text("\(library.items.count) items in gallery").scaledFont(12).foregroundStyle(Palette.muted)
             }
             Spacer()
             Button {
@@ -96,7 +96,7 @@ struct YouView: View {
             } else {
                 Palette.panelRaised
                 Text(String((profileName.isEmpty ? "Y" : profileName).prefix(1)).uppercased())
-                    .font(.system(size: 21, weight: .bold))
+                    .scaledFont(21, weight: .bold)
                     .foregroundStyle(Palette.lime)
             }
         }
@@ -113,7 +113,7 @@ struct YouView: View {
             Spacer()
             let count = showsTrash ? library.trashedItems.count : library.favorites.count
             NavigationLink(value: showsTrash ? YouRoute.trash : YouRoute.favorites) {
-                Text("See all (\(count))").font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.lime)
+                Text("See all (\(count))").scaledFont(12, weight: .semibold).foregroundStyle(Palette.lime)
             }
         }
     }
@@ -123,7 +123,7 @@ struct YouView: View {
             withAnimation(.easeInOut(duration: 0.2)) { action() }
         } label: {
             Text(title)
-                .font(.system(size: 13, weight: .semibold))
+                .scaledFont(13, weight: .semibold)
                 .foregroundStyle(selected ? Palette.lime : Palette.muted)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)
@@ -150,7 +150,7 @@ struct YouView: View {
     private var trashGrid: some View {
         let trashed = Array(library.trashedItems.prefix(20))
         Text("Items in Trash can be restored. They're only hidden in MyRoll until you delete them from See all.")
-            .font(.system(size: 12))
+            .scaledFont(12)
             .foregroundStyle(Palette.muted)
         if trashed.isEmpty {
             EmptyState(icon: "trash", title: "Trash is empty", message: "Items you swipe left will appear here.")
@@ -178,9 +178,9 @@ private struct LibraryBreakdownCard: View {
         let photoShare = items.isEmpty ? 0.5 : max(0.04, min(0.96, Double(photos) / Double(total)))
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("Library").font(.system(size: 15, weight: .semibold))
+                Text("Library").scaledFont(15, weight: .semibold)
                 Spacer()
-                Text("\(items.count) items").font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.lime)
+                Text("\(items.count) items").scaledFont(15, weight: .semibold).foregroundStyle(Palette.lime)
             }
             GeometryReader { geo in
                 HStack(spacing: 2) {
@@ -201,7 +201,7 @@ private struct LibraryBreakdownCard: View {
     private func legend(color: Color, text: String) -> some View {
         HStack(spacing: 6) {
             Circle().fill(color).frame(width: 8, height: 8)
-            Text(text).font(.system(size: 12)).foregroundStyle(Palette.muted)
+            Text(text).scaledFont(12).foregroundStyle(Palette.muted)
         }
     }
 }
@@ -222,7 +222,7 @@ private struct TrashCard: View {
                     .overlay(alignment: .topLeading) {
                         if item.isVideo {
                             Text("Video")
-                                .font(.system(size: 10, weight: .semibold))
+                                .scaledFont(10, weight: .semibold)
                                 .padding(.horizontal, 7)
                                 .padding(.vertical, 3)
                                 .background(Color.black.opacity(0.6), in: Capsule())
@@ -232,14 +232,14 @@ private struct TrashCard: View {
             }
             .buttonStyle(.plain)
             Text(library.fileNames[item.id] ?? item.originalFileName())
-                .font(.system(size: 12, weight: .medium))
+                .scaledFont(12, weight: .medium)
                 .lineLimit(1)
             Button {
                 withAnimation { library.restore([item]) }
                 Haptics.tick()
             } label: {
                 Text("Restore")
-                    .font(.system(size: 13, weight: .semibold))
+                    .scaledFont(13, weight: .semibold)
                     .foregroundStyle(Palette.ink)
                     .frame(maxWidth: .infinity)
                     .frame(height: 36)
@@ -262,14 +262,14 @@ private struct TrashPreviewSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(library.fileNames[item.id] ?? item.originalFileName())
-                .font(.system(size: 17, weight: .semibold))
+                .scaledFont(17, weight: .semibold)
                 .lineLimit(1)
             Color.black
                 .frame(height: 260)
                 .overlay { AssetImage(asset: item.asset, contentMode: .fit, pointSize: CGSize(width: 360, height: 260)) }
                 .clipShape(RoundedRectangle(cornerRadius: 14))
             Text("This item is in MyRoll Trash. It is still on your iPhone until you delete it.")
-                .font(.system(size: 13))
+                .scaledFont(13)
                 .foregroundStyle(Palette.muted)
             HStack {
                 Button("Close") { dismiss() }.foregroundStyle(Palette.muted)
@@ -278,7 +278,7 @@ private struct TrashPreviewSheet: View {
                     library.restore([item])
                     dismiss()
                 }
-                .font(.system(size: 15, weight: .semibold))
+                .scaledFont(15, weight: .semibold)
                 .foregroundStyle(Palette.lime)
             }
         }
@@ -297,8 +297,8 @@ private struct AvatarPickerSheet: View {
     var body: some View {
         let photos = Array(library.items.filter { !$0.isVideo }.prefix(60))
         VStack(alignment: .leading, spacing: 12) {
-            Text("Choose profile photo").font(.system(size: 20, weight: .semibold))
-            Text("Select any photo from your gallery").font(.system(size: 13)).foregroundStyle(Palette.muted)
+            Text("Choose profile photo").scaledFont(20, weight: .semibold)
+            Text("Select any photo from your gallery").scaledFont(13).foregroundStyle(Palette.muted)
             ScrollView {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 6) {
                     ForEach(photos) { item in
@@ -318,7 +318,7 @@ private struct AvatarPickerSheet: View {
                         metadata.setAvatar(nil)
                         dismiss()
                     }
-                    .foregroundStyle(Color(hex: 0xFF8B9B))
+                    .foregroundStyle(Palette.error)
                 }
                 Spacer()
                 Button("Cancel") { dismiss() }.foregroundStyle(Palette.muted)
@@ -349,7 +349,7 @@ struct SettingsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 Text("Make MyRoll work the way you need.")
-                    .font(.system(size: 13))
+                    .scaledFont(13)
                     .foregroundStyle(Palette.muted)
                     .padding(.bottom, 6)
                 SettingsRow(icon: "photo.on.rectangle", title: "Photo access", detail: accessLabel) {
@@ -396,10 +396,10 @@ private struct SettingsRowLabel: View {
             Image(systemName: icon).foregroundStyle(Palette.lime).frame(width: 24)
             Text(title).foregroundStyle(Palette.softWhite)
             Spacer()
-            if let detail { Text(detail).font(.system(size: 13)).foregroundStyle(Palette.muted) }
-            Image(systemName: "chevron.right").font(.system(size: 12)).foregroundStyle(Palette.muted)
+            if let detail { Text(detail).scaledFont(13).foregroundStyle(Palette.muted) }
+            Image(systemName: "chevron.right").scaledFont(12).foregroundStyle(Palette.muted)
         }
-        .font(.system(size: 15))
+        .scaledFont(15)
         .padding(16)
         .background(Palette.panel, in: RoundedRectangle(cornerRadius: 17))
         .contentShape(Rectangle())
@@ -468,8 +468,8 @@ struct GuidelinesView: View {
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(rows) { row in
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(row.title).font(.system(size: 15, weight: .semibold))
-                        Text(row.detail).font(.system(size: 13)).foregroundStyle(Palette.muted)
+                        Text(row.title).scaledFont(15, weight: .semibold)
+                        Text(row.detail).scaledFont(13).foregroundStyle(Palette.muted)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(16)
@@ -488,11 +488,11 @@ struct PrivacyView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Text("Effective date: 31 October 2026").font(.system(size: 12)).foregroundStyle(Palette.muted)
-                Text("Your photos and videos").font(.system(size: 17, weight: .semibold))
+                Text("Effective date: 31 October 2026").scaledFont(12).foregroundStyle(Palette.muted)
+                Text("Your photos and videos").scaledFont(17, weight: .semibold)
                 Text("MyRoll uses the access you grant to view and organize photos and videos in your iPhone's Photos library. Media actions, tags, album preferences and profile settings are stored or processed on your device. MyRoll does not upload your media or send app-usage analytics to its developer or any service. If you choose Share, iOS sends the item to the app you select.")
                     .foregroundStyle(Palette.muted)
-                Text("Information collection").font(.system(size: 17, weight: .semibold))
+                Text("Information collection").scaledFont(17, weight: .semibold)
                 Text("MyRoll does not create accounts, collect your email address or age, or send usage analytics. Album names, file names, tags, album covers and profile settings stay on this device.")
                     .foregroundStyle(Palette.muted)
                 Text("MyRoll is developed by Divya Jawalkar. For privacy questions, contact divyajawalkarpc@gmail.com.")
@@ -500,7 +500,7 @@ struct PrivacyView: View {
                 Link("Read the full privacy policy", destination: URL(string: "https://myroll.in/privacy")!)
                     .foregroundStyle(Palette.lime)
             }
-            .font(.system(size: 14))
+            .scaledFont(14)
             .padding(20)
         }
         .background(Palette.ink)

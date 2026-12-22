@@ -59,23 +59,23 @@ struct ViewerScreen: View {
         HStack(spacing: 10) {
             Button { dismiss() } label: {
                 Image(systemName: "chevron.left")
-                    .font(.system(size: 17, weight: .semibold))
+                    .scaledFont(17, weight: .semibold)
                     .frame(width: 40, height: 40)
                     .background(Color.black.opacity(0.4), in: Circle())
             }
             .accessibilityLabel("Back")
             VStack(alignment: .leading, spacing: 1) {
                 if let title = request.title {
-                    Text(title).font(.system(size: 14, weight: .semibold)).lineLimit(1)
+                    Text(title).scaledFont(14, weight: .semibold).lineLimit(1)
                 }
                 if let index = list.firstIndex(where: { $0.id == currentID }) {
-                    Text("\(index + 1) of \(list.count)").font(.system(size: 11)).foregroundStyle(Palette.muted)
+                    Text("\(index + 1) of \(list.count)").scaledFont(11).foregroundStyle(Palette.muted)
                 }
             }
             Spacer()
             Button { withAnimation { immersive = true } } label: {
                 Image(systemName: "arrow.up.left.and.arrow.down.right")
-                    .font(.system(size: 16, weight: .semibold))
+                    .scaledFont(16, weight: .semibold)
                     .frame(width: 36, height: 36)
             }
             .accessibilityLabel("Full screen")

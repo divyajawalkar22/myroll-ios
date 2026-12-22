@@ -22,9 +22,9 @@ struct TagEditorSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Tag this memory").font(.system(size: 22, weight: .semibold))
+            Text("Tag this memory").scaledFont(22, weight: .semibold)
             Text("Your tags stay private in this app and help Search find this item.")
-                .font(.system(size: 13))
+                .scaledFont(13)
                 .foregroundStyle(Palette.muted)
 
             HStack(spacing: 10) {
@@ -37,7 +37,7 @@ struct TagEditorSheet: View {
                     .frame(height: 46)
                     .background(Palette.panelRaised, in: RoundedRectangle(cornerRadius: 14))
                 Button("Add", action: add)
-                    .font(.system(size: 14, weight: .semibold))
+                    .scaledFont(14, weight: .semibold)
                     .foregroundStyle(Palette.lime)
                     .disabled(query.isEmpty)
             }
@@ -47,7 +47,7 @@ struct TagEditorSheet: View {
                     SectionLabel(text: "On this item")
                     if tags.isEmpty {
                         Text("No tags yet. Add one above, like Travel or Birthday.")
-                            .font(.system(size: 13))
+                            .scaledFont(13)
                             .foregroundStyle(Palette.muted)
                     } else {
                         FlowLayout(spacing: 8) {
@@ -57,9 +57,9 @@ struct TagEditorSheet: View {
                                 } label: {
                                     HStack(spacing: 5) {
                                         Text(tag)
-                                        Image(systemName: "xmark").font(.system(size: 9, weight: .bold))
+                                        Image(systemName: "xmark").scaledFont(9, weight: .bold)
                                     }
-                                    .font(.system(size: 12, weight: .semibold))
+                                    .scaledFont(12, weight: .semibold)
                                     .foregroundStyle(Palette.ink)
                                     .padding(.horizontal, 13)
                                     .padding(.vertical, 9)
@@ -94,7 +94,7 @@ struct TagEditorSheet: View {
                     onSaved(tags.isEmpty ? (wasTagged ? "Tags removed" : "No tags added") : "Tags saved")
                     dismiss()
                 }
-                .font(.system(size: 15, weight: .semibold))
+                .scaledFont(15, weight: .semibold)
                 .foregroundStyle(Palette.lime)
             }
         }
@@ -119,7 +119,7 @@ struct TagEditorSheet: View {
                         withAnimation { tags = MetadataStore.normalizeTags(tags + [info.name]) }
                     } label: {
                         Text(info.name)
-                            .font(.system(size: 12, weight: .medium))
+                            .scaledFont(12, weight: .medium)
                             .padding(.leading, 13)
                             .padding(.trailing, 6)
                             .padding(.vertical, 9)
@@ -128,7 +128,7 @@ struct TagEditorSheet: View {
                         metadata.togglePin(info.name)
                     } label: {
                         Image(systemName: info.pinned ? "star.fill" : "star")
-                            .font(.system(size: 11))
+                            .scaledFont(11)
                             .foregroundStyle(info.pinned ? Palette.lime : Palette.muted)
                             .frame(width: 34, height: 34)
                     }
