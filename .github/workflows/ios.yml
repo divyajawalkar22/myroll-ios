@@ -68,14 +68,6 @@ jobs:
       - name: Grant photo access (UI test)
         run: |
           set -o pipefail
-          # Records what the app and the machine are doing, which explains a test that hangs.
-          mkdir -p activity
-          (n=0; while sleep 20; do n=$((n+1))
-            { date; uptime; ps -Ao pid,pcpu,time,comm -r | head -15; } > "activity/$n-cpu.txt" 2>&1
-            sudo spindump MyRoll 3 10 -o "activity/$n-stacks.txt" > "activity/$n-spindump.log" 2>&1 || true
-          done) &
-          WATCHER=$!
-          trap 'kill $WATCHER 2>/dev/null || true' EXIT
           $XCB -destination "id=${{ steps.sim.outputs.udid }}" test-without-building -only-testing:MyRollUITests \
             -test-timeouts-enabled YES -default-test-execution-time-allowance 120 -maximum-test-execution-time-allowance 180 \
             -resultBundlePath UITests.xcresult \
@@ -85,8 +77,11 @@ jobs:
       - name: Save Xcode's hang report
         if: failure()
         run: |
+          mkdir -p activity
+          # The attachments hold Xcode's own recording of a test that hangs.
+          xcrun xcresulttool export attachments --path UITests.xcresult --output-path activity/attachments || true
           xcrun xcresulttool export diagnostics --path UITests.xcresult --output-path activity/xcode || true
-          sudo chown -R "$USER" activity
+          find activity/xcode -type d -name simctl_diagnostics -prune -exec rm -rf {} + || true
 
       # Still useful when the UI test failed: the screenshots show why.
       - name: Screenshot every tab
