@@ -2,6 +2,8 @@
 
 No Mac or paid Apple account needed. With a free Apple ID the app **expires after 7 days**; just repeat steps 3–5 to reinstall.
 
+The app is named **MyRoll Beta** on the phone. It replaces an earlier MyRoll test install and keeps its tags and Trash.
+
 ## One-time setup
 1. On Windows, install **iTunes** and **iCloud** from apple.com (the website versions, *not* the Microsoft Store versions). Sideloadly needs their iPhone drivers.
 2. Install **Sideloadly** from https://sideloadly.io.
