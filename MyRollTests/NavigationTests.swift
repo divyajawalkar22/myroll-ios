@@ -1,3 +1,4 @@
+import Photos
 import XCTest
 @testable import MyRoll
 
@@ -78,5 +79,21 @@ final class AppRouterTests: XCTestCase {
         router.barScrolledAway = true
         router.selectedTab = .albums
         XCTAssertFalse(router.barScrolledAway)
+    }
+}
+
+@MainActor
+final class PhotoAccessTests: XCTestCase {
+    func testEveryAnswerFromIOSHasItsOwnState() {
+        XCTAssertEqual(PhotoLibrary.map(.notDetermined), .notDetermined)
+        XCTAssertEqual(PhotoLibrary.map(.authorized), .full)
+        XCTAssertEqual(PhotoLibrary.map(.limited), .limited)
+        XCTAssertEqual(PhotoLibrary.map(.denied), .denied)
+        XCTAssertEqual(PhotoLibrary.map(.restricted), .restricted)
+    }
+
+    func testIOSDoesNotAskForMorePhotosByItself() {
+        let value = Bundle.main.object(forInfoDictionaryKey: "PHPhotoLibraryPreventAutomaticLimitedAccessAlert")
+        XCTAssertEqual(value as? Bool, true)
     }
 }

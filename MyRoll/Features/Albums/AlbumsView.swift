@@ -19,7 +19,9 @@ struct AlbumsView: View {
             TabScrollView(tab: .albums) {
                 VStack(alignment: .leading, spacing: 16) {
                     header
-                    if albums.isEmpty {
+                    if !library.canUseAlbums {
+                        EmptyState.albumsNeedFullAccess.padding(.vertical, 30)
+                    } else if albums.isEmpty {
                         EmptyState(
                             icon: "rectangle.stack.badge.plus",
                             title: "No albums yet",
@@ -77,7 +79,9 @@ struct AlbumsView: View {
         HStack(alignment: .center, spacing: 6) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Albums").scaledFont(23, weight: .semibold)
-                Text("\(albums.count) album\(albums.count == 1 ? "" : "s")").scaledFont(12).foregroundStyle(Palette.muted)
+                if library.canUseAlbums {
+                    Text("\(albums.count) album\(albums.count == 1 ? "" : "s")").scaledFont(12).foregroundStyle(Palette.muted)
+                }
             }
             Spacer()
             if asGrid {
@@ -91,14 +95,16 @@ struct AlbumsView: View {
             iconButton(asGrid ? "list.bullet" : "square.grid.2x2", label: asGrid ? "Show as list" : "Show as grid", enabled: true) {
                 withAnimation { asGrid.toggle() }
             }
-            Button { showCreate = true } label: {
-                Image(systemName: "plus")
-                    .scaledFont(15, weight: .bold)
-                    .foregroundStyle(Palette.ink)
-                    .frame(width: 36, height: 36)
-                    .background(Palette.lime, in: Circle())
+            if library.canUseAlbums {
+                Button { showCreate = true } label: {
+                    Image(systemName: "plus")
+                        .scaledFont(15, weight: .bold)
+                        .foregroundStyle(Palette.ink)
+                        .frame(width: 36, height: 36)
+                        .background(Palette.lime, in: Circle())
+                }
+                .accessibilityLabel("Create album")
             }
-            .accessibilityLabel("Create album")
         }
     }
 

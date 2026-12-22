@@ -9,9 +9,15 @@ import UIKit
 @MainActor
 @Observable
 final class PhotoLibrary {
-    enum Access: Equatable { case notDetermined, denied, limited, full }
+    enum Access: Equatable {
+        case notDetermined, denied, limited, full
+        /// Screen Time or a work profile blocks access. The user can't change it in Settings.
+        case restricted
+    }
 
     private(set) var access: Access
+    /// False until the library was read for the first time.
+    private(set) var hasLoaded = false
     /// Every photo and video, newest first (including items in MyRoll Trash).
     private(set) var allItems: [MediaItem] = []
     /// `allItems` minus MyRoll Trash. This is what the app shows.
@@ -34,6 +40,7 @@ final class PhotoLibrary {
     let imageManager = PHCachingImageManager()
     @ObservationIgnored private var observer: LibraryObserver?
     @ObservationIgnored private var reloadTask: Task<Void, Never>?
+    @ObservationIgnored private var reloadCount = 0
     @ObservationIgnored private var isIndexingNames = false
     @ObservationIgnored private var albumNameCache: [String: String] = [:]
     private let defaults = UserDefaults.standard
@@ -49,6 +56,8 @@ final class PhotoLibrary {
     }
 
     var canRead: Bool { access == .full || access == .limited }
+    /// iOS hides the user's albums from apps that can see only selected photos, and won't let them create any.
+    var canUseAlbums: Bool { access == .full }
 
     // MARK: Access
 
@@ -71,11 +80,20 @@ final class PhotoLibrary {
         PHPhotoLibrary.shared().presentLimitedLibraryPicker(from: root)
     }
 
-    private static func map(_ status: PHAuthorizationStatus) -> Access {
+    static func map(_ status: PHAuthorizationStatus) -> Access {
+        #if DEBUG
+        // CI screenshots of states that a simulator can't be put in from outside.
+        switch UserDefaults.standard.string(forKey: "screenshotAccess") {
+        case "limited": return .limited
+        case "denied": return .denied
+        default: break
+        }
+        #endif
         switch status {
         case .authorized: return .full
         case .limited: return .limited
         case .notDetermined: return .notDetermined
+        case .restricted: return .restricted
         default: return .denied
         }
     }
@@ -84,7 +102,7 @@ final class PhotoLibrary {
         if observer == nil {
             observer = LibraryObserver { [weak self] in self?.scheduleReload() }
         }
-        reload()
+        refresh()
     }
 
     // MARK: Loading
@@ -94,32 +112,41 @@ final class PhotoLibrary {
         reloadTask = Task { [weak self] in
             try? await Task.sleep(nanoseconds: 300_000_000)
             guard !Task.isCancelled else { return }
-            self?.reload()
+            await self?.reloadInBackground()
         }
     }
 
-    func reload() {
+    /// Reads the library again without blocking the screen.
+    func refresh() {
+        Task { await reloadInBackground() }
+    }
+
+    private func reloadInBackground() async {
         guard canRead else { return }
-        let result = PHAsset.fetchAssets(with: Self.mediaOptions())
-        var list: [MediaItem] = []
-        list.reserveCapacity(result.count)
-        result.enumerateObjects { asset, _, _ in list.append(MediaItem(asset: asset)) }
-        allItems = list
-        var byID: [String: MediaItem] = [:]
-        for item in list { byID[item.id] = item }
-        itemsByID = byID
+        reloadCount += 1
+        let current = reloadCount
+        let snapshot = await Task.detached(priority: .userInitiated) { LibrarySnapshot.fetch() }.value
+        // A newer reload started meanwhile, so this result may be out of date.
+        guard current == reloadCount else { return }
+        apply(snapshot)
+    }
 
-        refreshVisibleItems()
+    /// For changes that need the new library right away, such as using an album just created.
+    private func reload() {
+        guard canRead else { return }
+        reloadCount += 1
+        apply(LibrarySnapshot.fetch())
+    }
 
-        userAlbums = fetchCollections(type: .album, subtype: .albumRegular)
-        smartAlbums = [
-            PHAssetCollectionSubtype.smartAlbumFavorites, .smartAlbumVideos, .smartAlbumScreenshots,
-            .smartAlbumSelfPortraits, .smartAlbumPanoramas, .smartAlbumLivePhotos,
-        ]
-        .flatMap { fetchCollections(type: .smartAlbum, subtype: $0) }
-        .filter { $0.count > 0 }
-        sharedAlbums = fetchCollections(type: .album, subtype: .albumCloudShared)
+    private func apply(_ snapshot: LibrarySnapshot) {
+        allItems = snapshot.items
+        itemsByID = snapshot.itemsByID
+        userAlbums = snapshot.userAlbums
+        smartAlbums = snapshot.smartAlbums
+        sharedAlbums = snapshot.sharedAlbums
         albumNameCache = [:]
+        refreshVisibleItems()
+        hasLoaded = true
         revision += 1
     }
 
@@ -160,29 +187,9 @@ final class PhotoLibrary {
         items = trash.entries.isEmpty ? allItems : allItems.filter { !trash.contains($0.id) }
     }
 
-    private static func mediaOptions() -> PHFetchOptions {
-        let options = PHFetchOptions()
-        options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
-        options.predicate = NSPredicate(
-            format: "mediaType == %d || mediaType == %d",
-            PHAssetMediaType.image.rawValue, PHAssetMediaType.video.rawValue
-        )
-        return options
-    }
-
-    private func fetchCollections(type: PHAssetCollectionType, subtype: PHAssetCollectionSubtype) -> [MediaAlbum] {
-        let collections = PHAssetCollection.fetchAssetCollections(with: type, subtype: subtype, options: nil)
-        var albums: [MediaAlbum] = []
-        collections.enumerateObjects { collection, _, _ in
-            let assets = PHAsset.fetchAssets(in: collection, options: Self.mediaOptions())
-            albums.append(MediaAlbum(collection: collection, count: assets.count, cover: assets.firstObject))
-        }
-        return albums
-    }
-
     /// Items in an album, newest first, excluding MyRoll Trash.
     func items(in album: MediaAlbum) -> [MediaItem] {
-        let result = PHAsset.fetchAssets(in: album.collection, options: Self.mediaOptions())
+        let result = PHAsset.fetchAssets(in: album.collection, options: LibrarySnapshot.mediaOptions())
         var list: [MediaItem] = []
         result.enumerateObjects { asset, _, _ in
             if !self.trash.contains(asset.localIdentifier) { list.append(MediaItem(asset: asset)) }
@@ -365,6 +372,55 @@ final class PhotoLibrary {
             }
         }
         return url
+    }
+}
+
+/// Everything MyRoll reads from the Photos library in one go. Safe to fetch off the main thread.
+private struct LibrarySnapshot: @unchecked Sendable {
+    let items: [MediaItem]
+    let itemsByID: [String: MediaItem]
+    let userAlbums: [MediaAlbum]
+    let smartAlbums: [MediaAlbum]
+    let sharedAlbums: [MediaAlbum]
+
+    static func fetch() -> LibrarySnapshot {
+        let result = PHAsset.fetchAssets(with: mediaOptions())
+        var items: [MediaItem] = []
+        items.reserveCapacity(result.count)
+        result.enumerateObjects { asset, _, _ in items.append(MediaItem(asset: asset)) }
+
+        let smartTypes: [PHAssetCollectionSubtype] = [
+            .smartAlbumFavorites, .smartAlbumVideos, .smartAlbumScreenshots,
+            .smartAlbumSelfPortraits, .smartAlbumPanoramas, .smartAlbumLivePhotos,
+        ]
+        return LibrarySnapshot(
+            items: items,
+            itemsByID: Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }),
+            userAlbums: albums(type: .album, subtype: .albumRegular),
+            smartAlbums: smartTypes.flatMap { albums(type: .smartAlbum, subtype: $0) }.filter { $0.count > 0 },
+            sharedAlbums: albums(type: .album, subtype: .albumCloudShared)
+        )
+    }
+
+    /// Photos and videos only, newest first.
+    static func mediaOptions() -> PHFetchOptions {
+        let options = PHFetchOptions()
+        options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
+        options.predicate = NSPredicate(
+            format: "mediaType == %d || mediaType == %d",
+            PHAssetMediaType.image.rawValue, PHAssetMediaType.video.rawValue
+        )
+        return options
+    }
+
+    private static func albums(type: PHAssetCollectionType, subtype: PHAssetCollectionSubtype) -> [MediaAlbum] {
+        let collections = PHAssetCollection.fetchAssetCollections(with: type, subtype: subtype, options: nil)
+        var albums: [MediaAlbum] = []
+        collections.enumerateObjects { collection, _, _ in
+            let assets = PHAsset.fetchAssets(in: collection, options: mediaOptions())
+            albums.append(MediaAlbum(collection: collection, count: assets.count, cover: assets.firstObject))
+        }
+        return albums
     }
 }
 

@@ -31,6 +31,20 @@ final class NavigationUITests: XCTestCase {
         waitForLabel("Shuffle", of: app.buttons["sort-order"])
     }
 
+    /// After refusing access, the user can look around and still reach Settings.
+    func testAppStaysUsableWithoutPhotoAccess() {
+        app.terminate()
+        app.launchArguments += ["-screenshotAccess", "denied"]
+        app.launch()
+        let notNow = app.buttons["photo-access-not-now"]
+        XCTAssertTrue(notNow.waitForExistence(timeout: 30))
+        notNow.tap()
+        XCTAssertTrue(app.staticTexts["Photo access is off"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Open Settings"].firstMatch.exists)
+        app.buttons["tab-you"].tap()
+        XCTAssertTrue(app.buttons["Settings"].waitForExistence(timeout: 10))
+    }
+
     private func waitForLabel(_ text: String, of element: XCUIElement) {
         let found = expectation(for: NSPredicate(format: "label CONTAINS %@", text), evaluatedWith: element)
         wait(for: [found], timeout: 10)

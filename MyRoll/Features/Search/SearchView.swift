@@ -51,7 +51,10 @@ struct SearchView: View {
         NavigationStack(path: $path) {
             VStack(spacing: 12) {
                 searchField
-                if trimmed.isEmpty {
+                if library.items.isEmpty {
+                    EmptyState.noMedia(in: library).padding(.top, 60)
+                    Spacer()
+                } else if trimmed.isEmpty {
                     browse
                 } else {
                     resultsView
@@ -159,11 +162,10 @@ struct SearchView: View {
             .background(Palette.panel, in: RoundedRectangle(cornerRadius: 24))
             .padding(.horizontal, 16)
 
+            LimitedAccessCard().padding(.horizontal, 16)
+
             if index.years.isEmpty {
-                Text("Add photos to your phone to explore the timeline.")
-                    .scaledFont(13)
-                    .foregroundStyle(Palette.muted)
-                    .padding(.top, 40)
+                // The calendar is still being built.
                 Spacer()
             } else {
                 HStack(alignment: .top, spacing: 10) {

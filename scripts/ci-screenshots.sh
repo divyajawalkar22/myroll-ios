@@ -36,6 +36,9 @@ else
   shot 07-you -screenshotOnboardingSeen YES -screenshotTab you
   shot 08-sort-grid -screenshotOnboardingSeen YES -screenshotTab sort -screenshotGridMode YES
   shot 11-sort-shortcuts -screenshotOnboardingSeen YES -screenshotTab sort -screenshotSortMenu YES
+  shot 12-home-selected-photos -screenshotOnboardingSeen YES -screenshotTab home -screenshotAccess limited
+  shot 13-albums-selected-photos -screenshotOnboardingSeen YES -screenshotTab albums -screenshotAccess limited
+  shot 14-access-refused -screenshotOnboardingSeen YES -screenshotAccess denied
   xcrun simctl ui "$UDID" content_size accessibility-medium
   shot 09-home-large-text -screenshotOnboardingSeen YES -screenshotTab home
   shot 10-you-large-text -screenshotOnboardingSeen YES -screenshotTab you

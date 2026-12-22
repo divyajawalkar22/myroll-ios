@@ -9,6 +9,8 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var showSplash = true
     @State private var identity = IdentityKeeper()
+    /// The user refused photo access and chose to look around anyway. Asked again on the next launch.
+    @State private var browsesWithoutAccess = false
 
     var body: some View {
         ZStack {
@@ -22,8 +24,11 @@ struct RootView: View {
             } else if !hasSeenOnboarding {
                 DemoGuideView { withAnimation { hasSeenOnboarding = true } }
                     .transition(.opacity)
-            } else if !library.canRead {
-                PermissionLandingView()
+            } else if !library.canRead && !browsesWithoutAccess {
+                PermissionLandingView { withAnimation { browsesWithoutAccess = true } }
+                    .transition(.opacity)
+            } else if library.canRead && !library.hasLoaded {
+                LoadingGalleryView()
                     .transition(.opacity)
             } else {
                 MainTabView()
@@ -43,6 +48,7 @@ struct RootView: View {
 /// Every tab stays alive so scroll positions and state are kept when switching.
 struct MainTabView: View {
     @Environment(AppRouter.self) private var router
+    @Environment(PhotoLibrary.self) private var library
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var showsBar: Bool { !router.hidesTabBar && !router.barScrolledAway }
@@ -84,12 +90,16 @@ struct MainTabView: View {
 
     @ViewBuilder
     private func tabContent(_ tab: AppTab) -> some View {
-        switch tab {
-        case .home: HomeView()
-        case .sort: SortView()
-        case .search: SearchView()
-        case .albums: AlbumsView()
-        case .you: YouView()
+        if !library.canRead && tab != .you {
+            PhotoAccessOffView()
+        } else {
+            switch tab {
+            case .home: HomeView()
+            case .sort: SortView()
+            case .search: SearchView()
+            case .albums: AlbumsView()
+            case .you: YouView()
+            }
         }
     }
 }

@@ -619,83 +619,19 @@ struct AlbumPickerSheet: View {
                         Text("Choose where this item belongs").scaledFont(13).foregroundStyle(Palette.muted)
                     }
                     Spacer()
-                    Button { showCreate = true } label: {
-                        Label("New", systemImage: "plus").scaledFont(14, weight: .semibold)
+                    if library.canUseAlbums {
+                        Button { showCreate = true } label: {
+                            Label("New", systemImage: "plus").scaledFont(14, weight: .semibold)
+                        }
+                        .foregroundStyle(Palette.lime)
                     }
-                    .foregroundStyle(Palette.lime)
                 }
                 .padding(.top, 20)
 
-                SectionLabel(text: "Recent albums")
-                if recent.isEmpty {
-                    Text("Your albums will show up here.").scaledFont(13).foregroundStyle(Palette.muted)
+                if library.canUseAlbums {
+                    albumLists
                 } else {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 16) {
-                            ForEach(recent) { album in
-                                Button { pick(album) } label: {
-                                    VStack(spacing: 6) {
-                                        AlbumCover(album: album, cornerRadius: 32).frame(width: 64, height: 64)
-                                        Text(album.title).scaledFont(11).lineLimit(1)
-                                    }
-                                    .frame(width: 72)
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                    }
-                }
-
-                HStack {
-                    SectionLabel(text: "All albums  \(albums.count)")
-                    Spacer()
-                    Button { showGrid.toggle() } label: {
-                        Image(systemName: showGrid ? "list.bullet" : "square.grid.2x2")
-                    }
-                    .foregroundStyle(Palette.muted)
-                    .accessibilityLabel(showGrid ? "Show as list" : "Show as grid")
-                }
-                if albums.isEmpty {
-                    EmptyState(
-                        icon: "rectangle.stack.badge.plus",
-                        title: "No albums yet",
-                        message: "Create one to start organizing.",
-                        actionTitle: "Create an album"
-                    ) { showCreate = true }
-                    .padding(.vertical, 20)
-                } else if showGrid {
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                        ForEach(albums) { album in
-                            Button { pick(album) } label: {
-                                VStack(alignment: .leading, spacing: 6) {
-                                    AlbumCover(album: album, cornerRadius: 12, height: 92)
-                                    Text(album.title).scaledFont(12, weight: .medium).lineLimit(1)
-                                    Text("\(album.count) items").scaledFont(10).foregroundStyle(Palette.muted)
-                                }
-                                .padding(8)
-                                .background(Palette.panelRaised, in: RoundedRectangle(cornerRadius: 15))
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                } else {
-                    VStack(spacing: 8) {
-                        ForEach(albums) { album in
-                            Button { pick(album) } label: {
-                                HStack(spacing: 12) {
-                                    AlbumCover(album: album, cornerRadius: 14).frame(width: 52, height: 52)
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(album.title).scaledFont(14)
-                                        Text("\(album.count) items").scaledFont(11).foregroundStyle(Palette.muted)
-                                    }
-                                    Spacer()
-                                    Image(systemName: "arrow.right").foregroundStyle(Palette.muted)
-                                }
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
+                    EmptyState.albumsNeedFullAccess.padding(.vertical, 20)
                 }
             }
             .padding(.horizontal, 20)
@@ -706,6 +642,81 @@ struct AlbumPickerSheet: View {
         .presentationDetents([.fraction(0.88), .large])
         .presentationBackground(Palette.panel)
         .presentationDragIndicator(.visible)
+    }
+
+    @ViewBuilder
+    private var albumLists: some View {
+        SectionLabel(text: "Recent albums")
+        if recent.isEmpty {
+            Text("Your albums will show up here.").scaledFont(13).foregroundStyle(Palette.muted)
+        } else {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 16) {
+                    ForEach(recent) { album in
+                        Button { pick(album) } label: {
+                            VStack(spacing: 6) {
+                                AlbumCover(album: album, cornerRadius: 32).frame(width: 64, height: 64)
+                                Text(album.title).scaledFont(11).lineLimit(1)
+                            }
+                            .frame(width: 72)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+
+        HStack {
+            SectionLabel(text: "All albums  \(albums.count)")
+            Spacer()
+            Button { showGrid.toggle() } label: {
+                Image(systemName: showGrid ? "list.bullet" : "square.grid.2x2")
+            }
+            .foregroundStyle(Palette.muted)
+            .accessibilityLabel(showGrid ? "Show as list" : "Show as grid")
+        }
+        if albums.isEmpty {
+            EmptyState(
+                icon: "rectangle.stack.badge.plus",
+                title: "No albums yet",
+                message: "Create one to start organizing.",
+                actionTitle: "Create an album"
+            ) { showCreate = true }
+            .padding(.vertical, 20)
+        } else if showGrid {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                ForEach(albums) { album in
+                    Button { pick(album) } label: {
+                        VStack(alignment: .leading, spacing: 6) {
+                            AlbumCover(album: album, cornerRadius: 12, height: 92)
+                            Text(album.title).scaledFont(12, weight: .medium).lineLimit(1)
+                            Text("\(album.count) items").scaledFont(10).foregroundStyle(Palette.muted)
+                        }
+                        .padding(8)
+                        .background(Palette.panelRaised, in: RoundedRectangle(cornerRadius: 15))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        } else {
+            VStack(spacing: 8) {
+                ForEach(albums) { album in
+                    Button { pick(album) } label: {
+                        HStack(spacing: 12) {
+                            AlbumCover(album: album, cornerRadius: 14).frame(width: 52, height: 52)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(album.title).scaledFont(14)
+                                Text("\(album.count) items").scaledFont(11).foregroundStyle(Palette.muted)
+                            }
+                            Spacer()
+                            Image(systemName: "arrow.right").foregroundStyle(Palette.muted)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
     }
 
     private func pick(_ album: MediaAlbum) {

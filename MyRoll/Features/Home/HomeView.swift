@@ -21,10 +21,15 @@ struct HomeView: View {
             TabScrollView(tab: .home) {
                 VStack(alignment: .leading, spacing: 20) {
                     headerRow
-                    if let memory = dailyMemory { memoryCard(memory) }
-                    WeeklyActivityCard(dates: library.items.compactMap(\.date), weeksAgo: $weeksAgo)
-                    recentSection
-                    albumsSection
+                    LimitedAccessCard()
+                    if library.items.isEmpty {
+                        EmptyState.noMedia(in: library).padding(.vertical, 60)
+                    } else {
+                        if let memory = dailyMemory { memoryCard(memory) }
+                        WeeklyActivityCard(dates: library.items.compactMap(\.date), weeksAgo: $weeksAgo)
+                        recentSection
+                    }
+                    if library.canUseAlbums { albumsSection }
                 }
                 .padding(18)
             }
@@ -67,7 +72,7 @@ struct HomeView: View {
                     .minimumScaleFactor(0.8)
                 HStack(spacing: 6) {
                     pill("\(library.items.count) items")
-                    pill("\(library.userAlbums.count) albums")
+                    if library.canUseAlbums { pill("\(library.userAlbums.count) albums") }
                 }
             }
             Spacer()

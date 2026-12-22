@@ -26,7 +26,7 @@ struct YouView: View {
                     profileHeader
                     HStack(spacing: 8) {
                         StatTile(value: "\(library.items.count)", label: "Items")
-                        StatTile(value: "\(library.userAlbums.count)", label: "Albums")
+                        StatTile(value: library.canUseAlbums ? "\(library.userAlbums.count)" : "–", label: "Albums")
                         StatTile(value: "\(metadata.taggedItemCount)", label: "Tagged")
                     }
                     LibraryBreakdownCard(items: library.items)
@@ -328,6 +328,7 @@ struct SettingsView: View {
         case .full: return "All photos"
         case .limited: return "Selected photos"
         case .denied: return "Off"
+        case .restricted: return "Blocked on this iPhone"
         case .notDetermined: return "Not asked"
         }
     }
@@ -342,8 +343,13 @@ struct SettingsView: View {
                 SettingsRow(icon: "photo.on.rectangle", title: "Photo access", detail: accessLabel) {
                     if library.access == .limited {
                         library.presentLimitedPicker()
-                    } else if let url = URL(string: UIApplication.openSettingsURLString) {
-                        UIApplication.shared.open(url)
+                    } else {
+                        UIApplication.shared.openAppSettings()
+                    }
+                }
+                if library.access == .limited {
+                    SettingsRow(icon: "photo.stack", title: "Give access to all photos", detail: "Opens Settings") {
+                        UIApplication.shared.openAppSettings()
                     }
                 }
                 SettingsRow(icon: "sparkles", title: "Show the quick guide again", detail: nil) {

@@ -276,7 +276,7 @@ private struct TabRoot: ViewModifier {
                 if !path.isEmpty {
                     path = NavigationPath()
                 } else if tab == .home {
-                    library.reload()
+                    library.refresh()
                 }
             }
             .onChange(of: path.count) { router.barScrolledAway = false }

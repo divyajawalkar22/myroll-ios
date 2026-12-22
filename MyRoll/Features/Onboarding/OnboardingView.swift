@@ -43,47 +43,6 @@ struct SplashView: View {
     }
 }
 
-/// Android `LaunchPanel` permission screen.
-struct PermissionLandingView: View {
-    @Environment(PhotoLibrary.self) private var library
-
-    private var denied: Bool { library.access == .denied }
-
-    var body: some View {
-        VStack(spacing: 0) {
-            Spacer()
-            Image("MyRollLogo").resizable().scaledToFit().frame(width: 60, height: 60)
-            Text(denied ? "Photo access is off" : "Your gallery, ready to scroll")
-                .scaledFont(28, weight: .bold)
-                .multilineTextAlignment(.center)
-                .padding(.top, 22)
-            Text(denied
-                 ? "Turn on access in Settings › MyRoll › Photos to see your photos and videos in MyRoll."
-                 : "Allow access to see your photos and videos in MyRoll.")
-                .scaledFont(15)
-                .foregroundStyle(Palette.mutedWarm)
-                .multilineTextAlignment(.center)
-                .padding(.top, 10)
-            Button(denied ? "Open Settings" : "Allow") {
-                if denied {
-                    if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
-                } else {
-                    Task { await library.requestAccess() }
-                }
-            }
-            .buttonStyle(LimeButtonStyle(cornerRadius: 16))
-            .accessibilityIdentifier("allow-photo-access")
-            .padding(.top, 28)
-            Text("You can choose which photos to share with MyRoll.")
-                .scaledFont(12)
-                .foregroundStyle(Palette.muted)
-                .padding(.top, 12)
-            Spacer()
-        }
-        .padding(.horizontal, 28)
-    }
-}
-
 /// Android `SortOnboarding`: an 8-step interactive demo on sample photos.
 struct DemoGuideView: View {
     let onFinished: () -> Void
@@ -246,7 +205,7 @@ struct DemoGuideView: View {
             ZStack(alignment: .bottomTrailing) {
                 Palette.stage
                 if let current {
-                    guideImage(current.id)
+                    GuideImage(name: current.id)
                         .frame(width: geo.size.width, height: geo.size.height)
                         .clipped()
                         .offset(x: min(dragOffset.width, 0), y: dragOffset.height * 0.6)
@@ -313,7 +272,7 @@ struct DemoGuideView: View {
             .background(Palette.panel, in: RoundedRectangle(cornerRadius: 15))
             if searchText.count >= 8 {
                 Text("1 match").scaledFont(12).foregroundStyle(Palette.muted)
-                guideImage("guide_birthday")
+                GuideImage(name: "guide_birthday")
                     .frame(width: 120, height: 120)
                     .clipShape(RoundedRectangle(cornerRadius: 8))
                     .overlay(alignment: .bottomLeading) {
@@ -333,7 +292,7 @@ struct DemoGuideView: View {
     private var demoHome: some View {
         VStack(alignment: .leading, spacing: 16) {
             ZStack(alignment: .bottomLeading) {
-                guideImage("guide_travel").frame(height: 176).clipped()
+                GuideImage(name: "guide_travel").frame(height: 176).clipped()
                 LinearGradient(colors: [.clear, Palette.ink.opacity(0.87)], startPoint: .top, endPoint: .bottom)
                 VStack(alignment: .leading, spacing: 4) {
                     Text("✦ DAILY MEMORY").scaledFont(9, weight: .bold).foregroundStyle(Palette.lime)
@@ -369,7 +328,7 @@ struct DemoGuideView: View {
             .scaledFont(13, weight: .semibold)
             HStack(spacing: 4) {
                 ForEach(samples.filter(\.favorite)) { sample in
-                    guideImage(sample.id).frame(width: 110, height: 110).clipShape(RoundedRectangle(cornerRadius: 8))
+                    GuideImage(name: sample.id).frame(width: 110, height: 110).clipShape(RoundedRectangle(cornerRadius: 8))
                 }
             }
             Spacer()
@@ -392,15 +351,5 @@ struct DemoGuideView: View {
         guard samples.count > 1, samples.indices.contains(index) else { return }
         withAnimation { _ = samples.remove(at: index); index = min(index, samples.count - 1) }
         show("Moved to Trash")
-    }
-
-    private func guideImage(_ name: String) -> some View {
-        Group {
-            if let path = Bundle.main.path(forResource: name, ofType: "webp"), let image = UIImage(contentsOfFile: path) {
-                Image(uiImage: image).resizable().scaledToFill()
-            } else {
-                Palette.panelRaised
-            }
-        }
     }
 }

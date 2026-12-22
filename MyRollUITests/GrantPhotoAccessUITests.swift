@@ -12,6 +12,8 @@ final class GrantPhotoAccessUITests: XCTestCase {
 
         let allow = app.buttons["allow-photo-access"]
         XCTAssertTrue(allow.waitForExistence(timeout: 15), "Permission screen should be visible")
+        XCTAssertEqual(allow.label, "Continue")
+        XCTAssertFalse(app.buttons["photo-access-not-now"].exists, "Apple allows no way around its own prompt")
         allow.tap()
 
         // Let the prompt appear and finish loading its photo previews (they change the layout).

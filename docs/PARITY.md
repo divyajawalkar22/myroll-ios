@@ -332,9 +332,9 @@ The app uses sample photos in onboarding, the photo access screen and the Pro pa
 | Launch screen | iOS launch screen | Same | ◐ | New colours and logo |
 | New onboarding | Same steps in SwiftUI | Adapted | ◐ | Old 8-step guide today. Drops Manage media. The button before Apple's photo prompt says "Continue"; "Not now" appears only after a refusal. The tour shows only what the real iOS screens have |
 | Manage media step | None | Not possible | ✗ | iOS has no permission that skips its confirmations. Fix: group many changes into one confirmation |
-| Photo access, full or selected | PhotoKit authorization | Same | ✅ | "Choose more photos" is in You today; also offer it where photos are missing |
-| Five tabs with Sort in the centre | Tab bar | Adapted | ◐ | New order and look, with VoiceOver labels |
-| Hold Sort for shortcuts | Long-press menu | Same | ✗ | |
+| Photo access, full or selected | PhotoKit authorization | Same | ✅ | "Choose more" is on Home, Search, Sort and in Settings. With selected photos only, iOS hides all albums and blocks creating them, so Albums explains this and links to Settings |
+| Five tabs with Sort in the centre | Tab bar | Adapted | ✅ | The bar stays put while VoiceOver is on |
+| Hold Sort for shortcuts | Hold and slide, or hold and tap | Same | ✅ | The Pro limits on Screenshots and Favorites come with Pro (step 8). VoiceOver offers them as actions |
 | Back button | Back chevron, edge swipe | Adapted | ✅ | |
 
 ### Sort and viewer
@@ -347,7 +347,7 @@ The app uses sample photos in onboarding, the photo access screen and the Pro pa
 | Session recap, action stamps | SwiftUI | Same | ✗ | |
 | All, Photos, Videos; Newest, Oldest | Same | Same | ✅ | |
 | Largest, Smallest | Cached file sizes | Adapted | ✗ | Sizes are read once in the background, because reading them live is slow. iOS 27 has a public size value (`dataSize`), which can be unknown. On older versions use only public methods, never a hidden key (rule 2.5.1). This must be proven early |
-| Shuffle | Same maths | Same | ✗ | |
+| Shuffle | Same maths | Same | ✅ | |
 | Favorite | Photos app favorite | Same | ✅ | Also shows in Apple Photos |
 | Move to album | Add to the album | Adapted | ◐ | A photo stays in the main library and can be in several albums. Fix the undo bug in section 5. Android then shows the next photo; iOS should too |
 | Hold Move for recent albums | Same gesture | Same | ✅ | |

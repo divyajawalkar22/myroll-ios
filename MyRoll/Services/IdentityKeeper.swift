@@ -26,7 +26,7 @@ final class IdentityKeeper {
 
     /// Needs full access: with selected photos only, a hidden photo looks the same as a missing one.
     func sync(library: PhotoLibrary, metadata: MetadataStore) async {
-        guard library.access == .full, !isRunning else { return }
+        guard library.access == .full, library.hasLoaded, !isRunning else { return }
         isRunning = true
         defer { isRunning = false }
 

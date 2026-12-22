@@ -86,9 +86,7 @@ struct SortView: View {
     }
 
     private var emptyState: EmptyState {
-        if library.items.isEmpty {
-            return EmptyState(icon: "photo", title: "No media to show", message: "Photos and videos you take will show up here.")
-        }
+        if library.items.isEmpty { return .noMedia(in: library) }
         let showAll = { startOver(scope: .all, filter: .all, order: order) }
         switch router.sortScope {
         case .favorites:
@@ -186,6 +184,15 @@ struct SortView: View {
                     HeaderPill(title: order.shortLabel, trailingIcon: "chevron.down")
                 }
                 .accessibilityIdentifier("sort-order")
+
+                if library.access == .limited {
+                    Button { library.presentLimitedPicker() } label: {
+                        Image(systemName: "plus.rectangle.on.rectangle")
+                            .scaledFont(16, weight: .semibold)
+                            .frame(width: 36, height: 36)
+                    }
+                    .accessibilityLabel("Choose more photos and videos")
+                }
 
                 if !gridMode {
                     Button { withAnimation { immersive = true } } label: {
