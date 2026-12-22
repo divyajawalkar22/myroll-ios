@@ -10,11 +10,13 @@ struct AlbumsView: View {
     @State private var showCreate = false
     @State private var dropTargetID: String?
 
+    @State private var path = NavigationPath()
+
     private var albums: [MediaAlbum] { metadata.ordered(library.userAlbums) }
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
+        NavigationStack(path: $path) {
+            TabScrollView(tab: .albums) {
                 VStack(alignment: .leading, spacing: 16) {
                     header
                     if albums.isEmpty {
@@ -68,6 +70,7 @@ struct AlbumsView: View {
             }
             .createAlbumAlert(isPresented: $showCreate) { _ in }
         }
+        .tabRoot(.albums, path: $path)
     }
 
     private var header: some View {

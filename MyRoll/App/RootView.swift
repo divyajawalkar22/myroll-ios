@@ -39,28 +39,47 @@ struct RootView: View {
     }
 }
 
-/// Five tabs with MyRoll's own bottom bar (icons only, lime dot under the selected tab).
+/// Five tabs with MyRoll's own floating bar.
 /// Every tab stays alive so scroll positions and state are kept when switching.
 struct MainTabView: View {
     @Environment(AppRouter.self) private var router
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var showsBar: Bool { !router.hidesTabBar && !router.barScrolledAway }
 
     var body: some View {
-        ZStack(alignment: .bottom) {
+        ZStack {
             ForEach(AppTab.allCases) { tab in
                 tabContent(tab)
                     .safeAreaInset(edge: .bottom, spacing: 0) {
-                        if tab != .sort && !router.hidesTabBar { Color.clear.frame(height: MyRollTabBar.height) }
+                        // Stays reserved while the bar is scrolled away, so lists don't jump.
+                        if tab != .sort { Color.clear.frame(height: MyRollTabBar.height) }
                     }
                     .opacity(router.selectedTab == tab ? 1 : 0)
                     .allowsHitTesting(router.selectedTab == tab)
-                    .accessibilityHidden(router.selectedTab != tab)
+                    .accessibilityHidden(router.selectedTab != tab || router.sortMenuOpen)
             }
-            if !router.hidesTabBar {
-                MyRollTabBar()
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+
+            if router.sortMenuOpen {
+                Palette.ink.opacity(0.62)
+                    .ignoresSafeArea()
+                    .onTapGesture { withAnimation(.easeOut(duration: 0.15)) { router.sortMenuOpen = false } }
+                    .accessibilityElement()
+                    .accessibilityLabel("Close shortcuts")
+                    .accessibilityAddTraits(.isButton)
             }
+
+            VStack {
+                Spacer()
+                if showsBar {
+                    MyRollTabBar()
+                        .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+            // The keyboard covers the bar instead of pushing it up.
+            .ignoresSafeArea(.keyboard, edges: .bottom)
         }
-        .animation(.easeInOut(duration: 0.2), value: router.hidesTabBar)
+        .animation(.easeInOut(duration: 0.2), value: showsBar)
     }
 
     @ViewBuilder
@@ -72,41 +91,5 @@ struct MainTabView: View {
         case .albums: AlbumsView()
         case .you: YouView()
         }
-    }
-}
-
-/// Android `SortBottomNavigation`: 52pt, icons only, 12x3 lime capsule under the selected icon.
-struct MyRollTabBar: View {
-    static let height: CGFloat = 52
-    @Environment(AppRouter.self) private var router
-
-    var body: some View {
-        HStack(spacing: 0) {
-            ForEach(AppTab.allCases) { tab in
-                let selected = router.selectedTab == tab
-                Button {
-                    if !selected { Haptics.tick() }
-                    router.selectedTab = tab
-                } label: {
-                    VStack(spacing: 3) {
-                        Image(systemName: tab.icon)
-                            .font(.system(size: 21, weight: .medium))
-                            .foregroundStyle(selected ? Palette.softWhite : Palette.muted.opacity(0.75))
-                            .frame(height: 26)
-                        Capsule()
-                            .fill(selected ? Palette.lime : .clear)
-                            .frame(width: 12, height: 3)
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(tab.title)
-                .accessibilityIdentifier("tab-\(tab.rawValue)")
-                .accessibilityAddTraits(selected ? .isSelected : [])
-            }
-        }
-        .frame(height: Self.height)
-        .background(Palette.ink.opacity(0.85).ignoresSafeArea(edges: .bottom))
     }
 }

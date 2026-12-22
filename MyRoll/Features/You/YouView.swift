@@ -17,10 +17,11 @@ struct YouView: View {
     @State private var viewer: ViewerRequest?
     @State private var trashPreview: MediaItem?
     @State private var noSelection: Set<String> = []
+    @State private var path = NavigationPath()
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
+        NavigationStack(path: $path) {
+            TabScrollView(tab: .you) {
                 VStack(alignment: .leading, spacing: 18) {
                     profileHeader
                     HStack(spacing: 8) {
@@ -60,13 +61,14 @@ struct YouView: View {
             .sheet(isPresented: $showAvatarPicker) { AvatarPickerSheet() }
             .sheet(item: $trashPreview) { item in TrashPreviewSheet(item: item) }
         }
+        .tabRoot(.you, path: $path)
     }
 
     // MARK: Header
 
     private var profileHeader: some View {
         HStack(spacing: 14) {
-            Button { showAvatarPicker = true } label: { avatar }
+            Button { showAvatarPicker = true } label: { ProfileAvatar(size: 52) }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Change profile photo")
             VStack(alignment: .leading, spacing: 3) {
@@ -87,21 +89,6 @@ struct YouView: View {
             .accessibilityLabel("Settings")
         }
         .foregroundStyle(Palette.softWhite)
-    }
-
-    private var avatar: some View {
-        ZStack {
-            if let id = metadata.avatarID, let item = library.itemsByID[id] {
-                AssetImage(asset: item.asset, pointSize: CGSize(width: 52, height: 52))
-            } else {
-                Palette.panelRaised
-                Text(String((profileName.isEmpty ? "Y" : profileName).prefix(1)).uppercased())
-                    .scaledFont(21, weight: .bold)
-                    .foregroundStyle(Palette.lime)
-            }
-        }
-        .frame(width: 52, height: 52)
-        .clipShape(Circle())
     }
 
     // MARK: Favorites / Trash

@@ -37,13 +37,21 @@ struct MyRollApp: App {
 @MainActor
 @Observable
 final class AppRouter {
-    var selectedTab: AppTab = .home
-    /// Set when "Continue sorting" or "Sort this album" should open the Sort tab.
-    var resumeSortRequested = false
-    /// Album the Sort tab should be scoped to (Android's album chips).
-    var sortScopeAlbumID: String?
+    var selectedTab: AppTab = .sort {
+        didSet { barScrolledAway = false }
+    }
+    /// What the Sort tab should do next. It clears this once done.
+    var sortRequest: SortRequest?
+    /// What the Sort tab shows (Android's album chips and shortcut lists).
+    var sortScope = SortScope.all
+    /// The shortcuts above the Sort button are open.
+    var sortMenuOpen = false
+    /// Counts taps on a tab that is already open, so its screen can go back to the start.
+    private(set) var retaps: [AppTab: Int] = [:]
     /// Hidden while the Sort viewer is in full-screen mode.
     var hidesTabBar = false
+    /// The bar steps aside while the user scrolls down a list.
+    var barScrolledAway = false
 
     init() {
         // CI screenshots launch the app with arguments like `-screenshotTab sort`.
@@ -60,11 +68,31 @@ final class AppRouter {
         } else if defaults.string(forKey: "screenshotTab") == "sort" {
             defaults.set(false, forKey: "sortGridMode")
         }
+        sortMenuOpen = defaults.string(forKey: "screenshotSortMenu") == "YES"
     }
 
     func continueSorting(albumID: String? = nil) {
-        sortScopeAlbumID = albumID
+        sortScope = albumID.map(SortScope.album) ?? .all
         selectedTab = .sort
-        resumeSortRequested = true
+        sortRequest = .resume
+    }
+
+    /// A tap on the tab bar.
+    func tap(_ tab: AppTab) {
+        guard tab == selectedTab else {
+            selectedTab = tab
+            return
+        }
+        barScrolledAway = false
+        if tab == .sort {
+            sortRequest = .shuffle
+        } else {
+            retaps[tab, default: 0] += 1
+        }
+    }
+
+    func open(_ shortcut: SortShortcut) {
+        selectedTab = .sort
+        sortRequest = .shortcut(shortcut)
     }
 }

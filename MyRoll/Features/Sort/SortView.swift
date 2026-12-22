@@ -10,23 +10,37 @@ struct SortView: View {
     @AppStorage("sortOrder") private var orderRaw = MediaSortOrder.newest.rawValue
     @AppStorage("lastSortedID") private var lastSortedID = ""
     @AppStorage("sortGridMode") private var gridMode = false
-    @State private var scopeItems: [MediaItem] = []
+    /// Kept between launches, so a shuffled list stays in the same order.
+    @AppStorage("shuffleSeed") private var shuffleSeed = 0
+    @State private var cache = SortListCache()
     @State private var currentID: String?
     @State private var immersive = false
 
     private var filter: MediaFilter { MediaFilter(rawValue: filterRaw) ?? .all }
     private var order: MediaSortOrder { MediaSortOrder(rawValue: orderRaw) ?? .newest }
-    private var scopeAlbum: MediaAlbum? { router.sortScopeAlbumID.flatMap { library.album(withID: $0) } }
+    private var scopeAlbum: MediaAlbum? { album(in: router.sortScope) }
 
-    private var visible: [MediaItem] {
-        let base = scopeAlbum == nil
-            ? library.items
-            : scopeItems.filter { !library.isTrashed($0.id) }.map { library.current($0) }
-        return order.apply(filter.apply(base))
+    private func album(in scope: SortScope) -> MediaAlbum? {
+        guard case .album(let id) = scope else { return nil }
+        return library.album(withID: id)
+    }
+
+    private func list(scope: SortScope, filter: MediaFilter, order: MediaSortOrder, seed: Int) -> [MediaItem] {
+        cache.items(for: "\(library.revision)|\(scope)|\(filter)|\(order)|\(seed)") {
+            let base: [MediaItem]
+            switch scope {
+            case .all: base = library.items
+            // An album deleted elsewhere falls back to the whole library.
+            case .album: base = album(in: scope).map { library.items(in: $0).map { library.current($0) } } ?? library.items
+            case .favorites: base = library.favorites
+            case .oldScreenshots: base = library.oldScreenshots()
+            }
+            return order.apply(filter.apply(base), shuffleSeed: seed)
+        }
     }
 
     var body: some View {
-        let items = visible
+        let items = list(scope: router.sortScope, filter: filter, order: order, seed: shuffleSeed)
         ZStack {
             if gridMode {
                 VStack(spacing: 0) {
@@ -40,7 +54,8 @@ struct SortView: View {
                         onOpen: { item in
                             currentID = item.id
                             withAnimation(.easeInOut(duration: 0.2)) { gridMode = false }
-                        }
+                        },
+                        empty: emptyState
                     )
                     .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: MyRollTabBar.height) }
                 }
@@ -50,23 +65,42 @@ struct SortView: View {
                     items: items,
                     currentID: $currentID,
                     sourceAlbum: scopeAlbum,
-                    isImmersive: $immersive
+                    isImmersive: $immersive,
+                    empty: emptyState
                 ) {
                     header(items: items)
                 }
             }
         }
-        .task(id: "\(library.revision)|\(router.sortScopeAlbumID ?? "")") {
-            if let album = scopeAlbum { scopeItems = library.items(in: album) } else { scopeItems = [] }
+        .onAppear {
+            ensureCurrent(items)
+            handleRequest()
         }
-        .onAppear { ensureCurrent(items) }
         .onChange(of: items.count) { ensureCurrent(items) }
         .onChange(of: currentID) {
             if let currentID { lastSortedID = currentID }
         }
         .onChange(of: immersive) { router.hidesTabBar = immersive }
-        .onChange(of: router.resumeSortRequested) { handleResume() }
-        .onAppear { handleResume() }
+        .onChange(of: gridMode) { router.barScrolledAway = false }
+        .onChange(of: router.sortRequest) { handleRequest() }
+    }
+
+    private var emptyState: EmptyState {
+        if library.items.isEmpty {
+            return EmptyState(icon: "photo", title: "No media to show", message: "Photos and videos you take will show up here.")
+        }
+        let showAll = { startOver(scope: .all, filter: .all, order: order) }
+        switch router.sortScope {
+        case .favorites:
+            return EmptyState(icon: "heart", title: "No favorites yet", message: "Tap the heart while sorting to keep a favorite close.",
+                              actionTitle: "Show everything", action: showAll)
+        case .oldScreenshots:
+            return EmptyState(icon: "camera.viewfinder", title: "No old screenshots", message: "Screenshots older than 30 days show up here.",
+                              actionTitle: "Show everything", action: showAll)
+        case .all, .album:
+            return EmptyState(icon: "photo", title: "No media to show", message: "Nothing here matches this filter or album.",
+                              actionTitle: "Show everything", action: showAll)
+        }
     }
 
     private func ensureCurrent(_ items: [MediaItem]) {
@@ -74,12 +108,37 @@ struct SortView: View {
         currentID = items.first { $0.id == lastSortedID }?.id ?? items.first?.id
     }
 
-    private func handleResume() {
-        guard router.resumeSortRequested else { return }
-        router.resumeSortRequested = false
+    private func handleRequest() {
+        guard let request = router.sortRequest else { return }
+        router.sortRequest = nil
+        switch request {
+        case .resume:
+            gridMode = false
+            currentID = nil
+            ensureCurrent(list(scope: router.sortScope, filter: filter, order: order, seed: shuffleSeed))
+        case .shuffle:
+            startOver(scope: router.sortScope, filter: filter, order: .shuffle)
+        case .shortcut(.shuffle):
+            startOver(scope: .all, filter: .all, order: .shuffle)
+        case .shortcut(.videos):
+            startOver(scope: .all, filter: .videos, order: order)
+        case .shortcut(.favorites):
+            startOver(scope: .favorites, filter: .all, order: order)
+        case .shortcut(.screenshots):
+            startOver(scope: .oldScreenshots, filter: .all, order: order)
+        }
+    }
+
+    /// Shows a list from its first item. Shuffle always gets a new mix.
+    private func startOver(scope: SortScope, filter: MediaFilter, order: MediaSortOrder) {
+        let seed = order == .shuffle ? Shuffle.newSeed() : shuffleSeed
+        let first = list(scope: scope, filter: filter, order: order, seed: seed).first?.id
+        router.sortScope = scope
+        filterRaw = filter.rawValue
+        orderRaw = order.rawValue
+        shuffleSeed = seed
         gridMode = false
-        currentID = nil
-        ensureCurrent(visible)
+        currentID = first
     }
 
     // MARK: Header
@@ -107,13 +166,18 @@ struct SortView: View {
                 } label: {
                     HeaderPill(title: filter.rawValue, trailingIcon: "chevron.down")
                 }
+                .accessibilityIdentifier("sort-filter")
 
                 Spacer()
 
                 Menu {
                     ForEach(MediaSortOrder.allCases) { option in
                         Button {
-                            orderRaw = option.rawValue
+                            if option == .shuffle {
+                                startOver(scope: router.sortScope, filter: filter, order: .shuffle)
+                            } else {
+                                orderRaw = option.rawValue
+                            }
                         } label: {
                             if option == order { Label(option.rawValue, systemImage: "arrow.up.arrow.down") } else { Text(option.rawValue) }
                         }
@@ -121,6 +185,7 @@ struct SortView: View {
                 } label: {
                     HeaderPill(title: order.shortLabel, trailingIcon: "chevron.down")
                 }
+                .accessibilityIdentifier("sort-order")
 
                 if !gridMode {
                     Button { withAnimation { immersive = true } } label: {
@@ -135,14 +200,19 @@ struct SortView: View {
             .padding(.trailing, 10)
             .padding(.top, 2)
 
-            if !library.userAlbums.isEmpty {
+            if !library.userAlbums.isEmpty || router.sortScope != .all {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
-                        scopeChip(title: "All", selected: router.sortScopeAlbumID == nil) { router.sortScopeAlbumID = nil }
+                        scopeChip(title: "All", selected: router.sortScope == .all) { router.sortScope = .all }
+                        if router.sortScope == .favorites {
+                            scopeChip(title: "Favorites", selected: true) { router.sortScope = .all }
+                        } else if router.sortScope == .oldScreenshots {
+                            scopeChip(title: "Old screenshots", selected: true) { router.sortScope = .all }
+                        }
                         ForEach(metadata.ordered(library.userAlbums)) { album in
-                            let selected = router.sortScopeAlbumID == album.id
+                            let selected = router.sortScope == .album(album.id)
                             scopeChip(title: album.title, selected: selected) {
-                                router.sortScopeAlbumID = selected ? nil : album.id
+                                router.sortScope = selected ? .all : .album(album.id)
                                 currentID = nil
                             }
                         }
@@ -168,5 +238,19 @@ struct SortView: View {
             .background(selected ? Palette.lime : Palette.panelRaised, in: RoundedRectangle(cornerRadius: 12))
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// Remembers the last list, because building it on every redraw is slow for large libraries.
+private final class SortListCache {
+    private var key: String?
+    private var items: [MediaItem] = []
+
+    func items(for newKey: String, build: () -> [MediaItem]) -> [MediaItem] {
+        if newKey != key {
+            items = build()
+            key = newKey
+        }
+        return items
     }
 }

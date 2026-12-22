@@ -43,11 +43,12 @@ struct SearchView: View {
     @State private var viewer: ViewerRequest?
     @State private var noSelection: Set<String> = []
     @FocusState private var fieldFocused: Bool
+    @State private var path = NavigationPath()
 
     private var trimmed: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             VStack(spacing: 12) {
                 searchField
                 if trimmed.isEmpty {
@@ -69,6 +70,7 @@ struct SearchView: View {
             }
             .mediaViewer($viewer)
         }
+        .tabRoot(.search, path: $path)
         .task(id: library.revision) {
             index = CalendarIndex(library.items)
             if selectedYear == nil || !(index.years.contains(selectedYear ?? 0)) { selectedYear = index.years.first }
@@ -140,6 +142,7 @@ struct SearchView: View {
                     }
                 }
             }
+            .hidesTabBarOnScroll()
         }
         .scrollDismissesKeyboard(.immediately)
     }
@@ -166,7 +169,7 @@ struct SearchView: View {
                 HStack(alignment: .top, spacing: 10) {
                     rail
                     ScrollView {
-                        tiles.padding(.bottom, 20)
+                        tiles.padding(.bottom, 20).hidesTabBarOnScroll()
                     }
                     .scrollIndicators(.hidden)
                 }

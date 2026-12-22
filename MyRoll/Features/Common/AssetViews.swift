@@ -179,3 +179,30 @@ struct AlbumCover: View {
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
     }
 }
+
+/// The user's photo, or the first letter of their name. Used on You and in the tab bar.
+struct ProfileAvatar: View {
+    let size: CGFloat
+    @Environment(PhotoLibrary.self) private var library
+    @Environment(MetadataStore.self) private var metadata
+    @AppStorage("profileName") private var profileName = ""
+
+    var body: some View {
+        ZStack {
+            Palette.panelRaised
+            if let id = metadata.avatarID, let item = library.itemsByID[id] {
+                AssetImage(asset: item.asset, pointSize: CGSize(width: size, height: size))
+            } else if let letter = profileName.first {
+                Text(String(letter).uppercased())
+                    .font(.system(size: size * 0.42, weight: .bold))
+                    .foregroundStyle(Palette.lime)
+            } else {
+                Image(systemName: "person.fill")
+                    .font(.system(size: size * 0.44))
+                    .foregroundStyle(Palette.softWhite)
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(Circle())
+    }
+}

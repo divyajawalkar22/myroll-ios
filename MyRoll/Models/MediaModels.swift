@@ -58,23 +58,31 @@ enum MediaFilter: String, CaseIterable, Identifiable {
 }
 
 enum MediaSortOrder: String, CaseIterable, Identifiable {
-    case newest = "Newest first", oldest = "Oldest first"
+    case newest = "Newest first", oldest = "Oldest first", shuffle = "Shuffle"
     var id: String { rawValue }
 
-    var shortLabel: String { self == .newest ? "Newest" : "Oldest" }
+    var shortLabel: String {
+        switch self {
+        case .newest: return "Newest"
+        case .oldest: return "Oldest"
+        case .shuffle: return "Shuffle"
+        }
+    }
 
     /// `items` must already be newest first (PhotoLibrary always fetches in that order),
     /// so this avoids re-sorting large libraries on every screen update.
-    func apply(_ items: [MediaItem]) -> [MediaItem] {
+    func apply(_ items: [MediaItem], shuffleSeed: Int = 0) -> [MediaItem] {
         switch self {
         case .newest: return items
         case .oldest: return items.reversed()
+        case .shuffle: return Shuffle.apply(items, seed: shuffleSeed, id: \.id)
         }
     }
 }
 
+/// The tabs, in the order the bar shows them. Sort sits in the middle as the main action.
 enum AppTab: String, CaseIterable, Identifiable {
-    case home, sort, search, albums, you
+    case home, search, sort, albums, you
     var id: String { rawValue }
 
     var title: String {
@@ -89,11 +97,20 @@ enum AppTab: String, CaseIterable, Identifiable {
 
     var icon: String {
         switch self {
-        case .home: return "house.fill"
+        case .home: return "house"
         case .sort: return "arrow.up.arrow.down"
         case .search: return "magnifyingglass"
-        case .albums: return "play.rectangle.on.rectangle.fill"
+        case .albums: return "photo.on.rectangle"
+        case .you: return "person"
+        }
+    }
+
+    var selectedIcon: String {
+        switch self {
+        case .home: return "house.fill"
+        case .albums: return "photo.fill.on.rectangle.fill"
         case .you: return "person.fill"
+        case .search, .sort: return icon
         }
     }
 }

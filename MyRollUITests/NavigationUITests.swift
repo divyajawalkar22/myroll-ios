@@ -1,0 +1,38 @@
+import XCTest
+
+/// Runs after `GrantPhotoAccessUITests` (tests run in name order), so the app can already see photos.
+final class NavigationUITests: XCTestCase {
+    private var app: XCUIApplication!
+
+    override func setUp() {
+        continueAfterFailure = false
+        app = XCUIApplication()
+        app.launchArguments += ["-screenshotOnboardingSeen", "YES", "-screenshotTab", "sort"]
+        app.launch()
+        XCTAssertTrue(app.buttons["tab-sort"].waitForExistence(timeout: 30))
+    }
+
+    func testEveryTabOpens() {
+        for tab in ["home", "search", "albums", "you", "sort"] {
+            let button = app.buttons["tab-\(tab)"]
+            button.tap()
+            XCTAssertTrue(button.isSelected, "\(tab) should be the open tab")
+        }
+    }
+
+    func testHoldingSortOffersShortcutsAndTappingAgainShuffles() {
+        app.buttons["tab-sort"].press(forDuration: 1)
+        let videos = app.buttons["sort-shortcut-videos"]
+        XCTAssertTrue(videos.waitForExistence(timeout: 5), "Holding Sort should open the shortcuts")
+        videos.tap()
+        waitForLabel("Videos", of: app.buttons["sort-filter"])
+
+        app.buttons["tab-sort"].tap()
+        waitForLabel("Shuffle", of: app.buttons["sort-order"])
+    }
+
+    private func waitForLabel(_ text: String, of element: XCUIElement) {
+        let found = expectation(for: NSPredicate(format: "label CONTAINS %@", text), evaluatedWith: element)
+        wait(for: [found], timeout: 10)
+    }
+}

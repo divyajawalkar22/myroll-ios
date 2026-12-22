@@ -15,6 +15,8 @@ struct MediaStage<Header: View>: View {
     /// Called after an item leaves the list (moved out of the source album).
     var onItemRemoved: (MediaItem) -> Void = { _ in }
     @Binding var isImmersive: Bool
+    /// Shown when there is nothing to sort.
+    var empty = EmptyState(icon: "photo", title: "Nothing left here", message: "Every item in this list was moved or trashed.")
     @ViewBuilder var header: () -> Header
 
     @Environment(PhotoLibrary.self) private var library
@@ -54,8 +56,7 @@ struct MediaStage<Header: View>: View {
                 if let item = current {
                     mediaLayer(item, size: geo.size)
                 } else {
-                    EmptyState(icon: "photo", title: "No media to show",
-                               message: "Try another filter, or update which photos and videos MyRoll can see.")
+                    empty
                 }
 
                 if !isImmersive {

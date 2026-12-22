@@ -195,6 +195,12 @@ final class PhotoLibrary {
 
     var favorites: [MediaItem] { items.filter(\.isFavorite) }
 
+    /// Screenshots older than 30 days, newest first. Same rule as Android `oldScreenshots`.
+    func oldScreenshots(now: Date = Date()) -> [MediaItem] {
+        let limit = now.addingTimeInterval(-30 * 24 * 60 * 60)
+        return items.filter { $0.asset.mediaSubtypes.contains(.photoScreenshot) && ($0.date ?? now) < limit }
+    }
+
     // MARK: Favorite
 
     func setFavorite(_ item: MediaItem, _ isFavorite: Bool) async throws {

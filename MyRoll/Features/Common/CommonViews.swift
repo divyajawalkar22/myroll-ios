@@ -242,8 +242,11 @@ struct MediaLibraryScreen: View {
     var grouped = true
     /// Overrides opening the full-screen viewer (the Sort grid switches to its own sorter instead).
     var onOpen: ((MediaItem) -> Void)? = nil
+    /// Shown when there is nothing to list.
+    var empty: EmptyState? = nil
 
     @Environment(PhotoLibrary.self) private var library
+    @Environment(AppRouter.self) private var router
     @State private var viewer: ViewerRequest?
     @State private var selection: Set<String> = []
     @State private var showAlbumPicker = false
@@ -279,8 +282,11 @@ struct MediaLibraryScreen: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 16)
             .padding(.bottom, 6)
+            .hidesTabBarOnScroll(selection.isEmpty)
 
-            if list.isEmpty {
+            if list.isEmpty, let empty {
+                empty.padding(.top, 80)
+            } else if list.isEmpty {
                 EmptyState(
                     icon: isTrash ? "trash" : "photo",
                     title: isTrash ? "Trash is empty" : "Nothing here yet",
@@ -315,6 +321,7 @@ struct MediaLibraryScreen: View {
             }
         }
         .animation(.easeInOut(duration: 0.2), value: selection.isEmpty)
+        .onChange(of: selection.isEmpty) { router.barScrolledAway = false }
         .overlay(alignment: .bottom) {
             if let toast {
                 ToastView(toast: toast) { withAnimation { self.toast = nil } }

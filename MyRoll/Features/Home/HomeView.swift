@@ -14,10 +14,11 @@ struct HomeView: View {
     @State private var viewer: ViewerRequest?
     @State private var memorySeed = 0
     @State private var weeksAgo = 0
+    @State private var path = NavigationPath()
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
+        NavigationStack(path: $path) {
+            TabScrollView(tab: .home) {
                 VStack(alignment: .leading, spacing: 20) {
                     headerRow
                     if let memory = dailyMemory { memoryCard(memory) }
@@ -46,6 +47,7 @@ struct HomeView: View {
             }
             .mediaViewer($viewer)
         }
+        .tabRoot(.home, path: $path)
     }
 
     private func items(on date: Date) -> [MediaItem] {
