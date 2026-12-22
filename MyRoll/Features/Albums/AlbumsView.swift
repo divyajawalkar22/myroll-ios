@@ -243,7 +243,9 @@ struct AlbumDetailView: View {
             }
         }
         .task(id: library.revision) {
-            if let album { items = library.items(in: album) } else { items = [] }
+            guard let album else { items = []; return }
+            let loaded = await library.loadItems(in: album)
+            if !Task.isCancelled { items = loaded }
         }
         .sheet(isPresented: $showCoverPicker) {
             if let album { CoverPickerSheet(album: album, items: items) }

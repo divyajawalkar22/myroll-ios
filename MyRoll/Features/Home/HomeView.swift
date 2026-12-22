@@ -126,7 +126,7 @@ struct HomeView: View {
         let pool = favorites.isEmpty ? items : favorites
         let dayOfYear = calendar.ordinality(of: .day, in: .year, for: now) ?? 0
         let item = pool[(dayOfYear + memorySeed) % pool.count]
-        let place = library.albumName(for: item) ?? "Gallery"
+        let place = library.albumName(of: item) ?? "Gallery"
         return Memory(item: item, subtitle: "\(favorites.isEmpty ? "From your library" : "Favorite") · \(place)")
     }
 
@@ -147,7 +147,7 @@ struct HomeView: View {
                         .padding(.horizontal, 7)
                         .padding(.vertical, 3)
                         .background(Palette.lime, in: Capsule())
-                    Text(library.fileNames[memory.item.id] ?? memory.item.originalFileName())
+                    Text(library.displayName(of: memory.item))
                         .scaledFont(15, weight: .semibold)
                         .lineLimit(1)
                     Text(memory.subtitle).scaledFont(11).foregroundStyle(Palette.muted)
@@ -158,6 +158,7 @@ struct HomeView: View {
             .clipShape(RoundedRectangle(cornerRadius: 22))
         }
         .buttonStyle(.plain)
+        .task(id: "\(memory.item.id)|\(library.revision)") { await library.loadNames(for: [memory.item]) }
         .overlay(alignment: .topTrailing) {
             Button {
                 withAnimation { memorySeed += 1 }

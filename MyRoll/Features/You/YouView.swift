@@ -218,9 +218,10 @@ private struct TrashCard: View {
                     }
             }
             .buttonStyle(.plain)
-            Text(library.fileNames[item.id] ?? item.originalFileName())
+            Text(library.displayName(of: item))
                 .scaledFont(12, weight: .medium)
                 .lineLimit(1)
+                .task(id: item.id) { await library.loadNames(for: [item]) }
             Button {
                 withAnimation { library.restore([item]) }
                 Haptics.tick()
@@ -248,9 +249,10 @@ private struct TrashPreviewSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(library.fileNames[item.id] ?? item.originalFileName())
+            Text(library.displayName(of: item))
                 .scaledFont(17, weight: .semibold)
                 .lineLimit(1)
+                .task(id: item.id) { await library.loadNames(for: [item]) }
             Color.black
                 .frame(height: 260)
                 .overlay { AssetImage(asset: item.asset, contentMode: .fit, pointSize: CGSize(width: 360, height: 260)) }

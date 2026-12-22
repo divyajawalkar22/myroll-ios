@@ -106,6 +106,11 @@ struct MediaStage<Header: View>: View {
             try? await Task.sleep(nanoseconds: 4_000_000_000)
             if !Task.isCancelled { withAnimation { toast = nil } }
         }
+        .task(id: "\(current?.id ?? "")|\(library.revision)") {
+            guard let index else { return }
+            // The neighbors too, so their names are ready after a swipe.
+            await library.loadNames(for: [index, index + 1, index - 1].filter { items.indices.contains($0) }.map { items[$0] })
+        }
         .onChange(of: currentID) {
             zoomed = false
             videoPlaying = false
@@ -128,7 +133,7 @@ struct MediaStage<Header: View>: View {
         Group {
             if item.isVideo {
                 StageVideoView(asset: item.asset, isPlaying: $videoPlaying, showsInfo: !isImmersive,
-                               title: fileTitle(item), subtitle: detailLine(item))
+                               title: library.displayName(of: item), subtitle: detailLine(item))
             } else {
                 ZoomableAssetImage(asset: item.asset, isZoomed: $zoomed)
             }
@@ -237,19 +242,14 @@ struct MediaStage<Header: View>: View {
         }
     }
 
-    private func fileTitle(_ item: MediaItem) -> String {
-        let name = library.fileNames[item.id] ?? item.originalFileName()
-        return name.isEmpty ? "Untitled media" : name
-    }
-
     private func detailLine(_ item: MediaItem) -> String {
-        let place = library.albumName(for: item).map { "In \($0)" } ?? "Gallery"
+        let place = library.albumName(of: item).map { "In \($0)" } ?? "Gallery"
         return "\(Formatting.date(item.date))  ·  \(place)"
     }
 
     private func detailsCard(_ item: MediaItem) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(fileTitle(item)).scaledFont(14, weight: .medium).lineLimit(1)
+            Text(library.displayName(of: item)).scaledFont(14, weight: .medium).lineLimit(1)
             Text(detailLine(item)).scaledFont(11).foregroundStyle(Palette.muted).lineLimit(1)
             let tags = metadata.tags(for: item.id)
             if !tags.isEmpty {

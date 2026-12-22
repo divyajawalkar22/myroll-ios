@@ -34,6 +34,7 @@ private struct CalendarIndex {
 struct SearchView: View {
     @Environment(PhotoLibrary.self) private var library
     @Environment(MetadataStore.self) private var metadata
+    @Environment(AppRouter.self) private var router
     @AppStorage("searchMode") private var mode = "timeline"
     @State private var query = ""
     @State private var results: [MediaItem] = []
@@ -82,9 +83,14 @@ struct SearchView: View {
             guard !trimmed.isEmpty else { results = []; return }
             try? await Task.sleep(nanoseconds: 200_000_000)
             guard !Task.isCancelled else { return }
-            results = search(trimmed)
+            let found = await search(trimmed)
+            if !Task.isCancelled { results = found }
         }
-        .onAppear { library.buildFileNameIndex() }
+        // Every tab is created at launch, so this waits until Search is really open.
+        .task(id: router.selectedTab == .search ? library.revision : -1) {
+            guard router.selectedTab == .search else { return }
+            await library.loadAllFileNames()
+        }
     }
 
     // MARK: Search
@@ -111,13 +117,13 @@ struct SearchView: View {
     }
 
     /// Matches file names, album names and private tags (case-insensitive), like Android.
-    private func search(_ text: String) -> [MediaItem] {
+    private func search(_ text: String) async -> [MediaItem] {
         var ids = metadata.itemIDs(withTagMatching: text)
         for (id, name) in library.fileNames where name.localizedCaseInsensitiveContains(text) { ids.insert(id) }
         let albums = (library.userAlbums + library.sharedAlbums).filter { $0.title.localizedCaseInsensitiveContains(text) }
         var extra: [MediaItem] = []
         for album in albums {
-            for item in library.items(in: album) where !ids.contains(item.id) {
+            for item in await library.loadItems(in: album) where !ids.contains(item.id) {
                 if library.itemsByID[item.id] != nil { ids.insert(item.id) } else { extra.append(item) }
             }
         }
@@ -128,7 +134,7 @@ struct SearchView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
                 if results.isEmpty {
-                    Text(library.fileNames.isEmpty && !library.items.isEmpty
+                    Text(!library.hasAllFileNames
                          ? "Getting file names ready…"
                          : "No matches. Try a file name, an album, or a tag you’ve added.")
                         .scaledFont(13)

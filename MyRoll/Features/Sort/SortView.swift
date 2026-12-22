@@ -13,6 +13,8 @@ struct SortView: View {
     /// Kept between launches, so a shuffled list stays in the same order.
     @AppStorage("shuffleSeed") private var shuffleSeed = 0
     @State private var cache = SortListCache()
+    /// Contents of the album being sorted, read in the background.
+    @State private var albumContents: AlbumContents?
     @State private var currentID: String?
     @State private var immersive = false
 
@@ -26,12 +28,15 @@ struct SortView: View {
     }
 
     private func list(scope: SortScope, filter: MediaFilter, order: MediaSortOrder, seed: Int) -> [MediaItem] {
-        cache.items(for: "\(library.revision)|\(scope)|\(filter)|\(order)|\(seed)") {
+        cache.items(for: "\(library.revision)|\(scope)|\(filter)|\(order)|\(seed)|\(albumContents?.version.uuidString ?? "")") {
             let base: [MediaItem]
             switch scope {
             case .all: base = library.items
             // An album deleted elsewhere falls back to the whole library.
-            case .album: base = album(in: scope).map { library.items(in: $0).map { library.current($0) } } ?? library.items
+            case .album(let id) where library.album(withID: id) == nil: base = library.items
+            case .album(let id):
+                let contents = albumContents?.albumID == id ? albumContents?.items ?? [] : []
+                base = contents.filter { !library.isTrashed($0.id) }.map { library.current($0) }
             case .favorites: base = library.favorites
             case .oldScreenshots: base = library.oldScreenshots()
             }
@@ -77,6 +82,11 @@ struct SortView: View {
             handleRequest()
         }
         .onChange(of: items.count) { ensureCurrent(items) }
+        .task(id: "\(router.sortScope)|\(library.revision)") {
+            guard let album = scopeAlbum else { albumContents = nil; return }
+            let loaded = await library.loadItems(in: album)
+            if !Task.isCancelled { albumContents = AlbumContents(albumID: album.id, items: loaded) }
+        }
         .onChange(of: currentID) {
             if let currentID { lastSortedID = currentID }
         }
@@ -95,6 +105,8 @@ struct SortView: View {
         case .oldScreenshots:
             return EmptyState(icon: "camera.viewfinder", title: "No old screenshots", message: "Screenshots older than 30 days show up here.",
                               actionTitle: "Show everything", action: showAll)
+        case .album(let id) where library.album(withID: id) != nil && albumContents?.albumID != id:
+            return EmptyState(icon: "rectangle.stack", title: "Opening album…", message: "Your photos and videos will appear here.")
         case .all, .album:
             return EmptyState(icon: "photo", title: "No media to show", message: "Nothing here matches this filter or album.",
                               actionTitle: "Show everything", action: showAll)
@@ -260,4 +272,11 @@ private final class SortListCache {
         }
         return items
     }
+}
+
+private struct AlbumContents {
+    let albumID: String
+    let items: [MediaItem]
+    /// Tells the list cache that the contents were read again.
+    let version = UUID()
 }

@@ -28,8 +28,10 @@ final class PhotoLibrary {
     /// iCloud Shared Albums. iOS keeps these outside the main library, so they are fetched separately.
     /// Apps can view them but cannot favorite, delete or move their items.
     private(set) var sharedAlbums: [MediaAlbum] = []
-    /// Original file names by asset id, built in the background the first time Search needs them.
+    /// Original file names by asset id, filled in the background. Empty text means iOS has no name for it.
     private(set) var fileNames: [String: String] = [:]
+    /// Album shown as "In {album}", by asset id. Empty text means the item is in no album.
+    private(set) var albumNames: [String: String] = [:]
     /// Increments after every reload so views can refetch derived data (e.g. album contents).
     private(set) var revision = 0
     /// MyRoll Trash. iOS apps cannot restore from "Recently Deleted",
@@ -41,8 +43,8 @@ final class PhotoLibrary {
     @ObservationIgnored private var observer: LibraryObserver?
     @ObservationIgnored private var reloadTask: Task<Void, Never>?
     @ObservationIgnored private var reloadCount = 0
-    @ObservationIgnored private var isIndexingNames = false
-    @ObservationIgnored private var albumNameCache: [String: String] = [:]
+    /// The `revision` each album name was read at. Older names stay visible until they are read again.
+    @ObservationIgnored private var albumNameRevisions: [String: Int] = [:]
     private let defaults = UserDefaults.standard
 
     private enum Keys {
@@ -131,20 +133,12 @@ final class PhotoLibrary {
         apply(snapshot)
     }
 
-    /// For changes that need the new library right away, such as using an album just created.
-    private func reload() {
-        guard canRead else { return }
-        reloadCount += 1
-        apply(LibrarySnapshot.fetch())
-    }
-
     private func apply(_ snapshot: LibrarySnapshot) {
         allItems = snapshot.items
         itemsByID = snapshot.itemsByID
         userAlbums = snapshot.userAlbums
         smartAlbums = snapshot.smartAlbums
         sharedAlbums = snapshot.sharedAlbums
-        albumNameCache = [:]
         refreshVisibleItems()
         hasLoaded = true
         revision += 1
@@ -152,35 +146,56 @@ final class PhotoLibrary {
 
     func isTrashed(_ id: String) -> Bool { trash.contains(id) }
 
-    /// Name of the first user album containing the item, shown as "In {album}" in the viewer.
-    func albumName(for item: MediaItem) -> String? {
-        if let cached = albumNameCache[item.id] { return cached.isEmpty ? nil : cached }
-        let collections = PHAssetCollection.fetchAssetCollectionsContaining(item.asset, with: .album, options: nil)
-        let name = collections.firstObject?.localizedTitle ?? ""
-        albumNameCache[item.id] = name
-        return name.isEmpty ? nil : name
+    // MARK: Names
+
+    /// File name for showing on screen. Blank until `loadNames` has read it.
+    func displayName(of item: MediaItem) -> String {
+        guard let name = fileNames[item.id] else { return " " }
+        return name.isEmpty ? "Untitled" : name
     }
 
-    /// Builds the file-name index used by Search. Runs once in the background.
-    func buildFileNameIndex() {
-        guard !isIndexingNames, fileNames.count < allItems.count else { return }
-        isIndexingNames = true
-        let assets = allItems.map(\.asset)
-        Task.detached(priority: .utility) { [weak self] in
-            var names: [String: String] = [:]
-            names.reserveCapacity(assets.count)
-            for asset in assets {
-                if let name = PHAssetResource.assetResources(for: asset).first?.originalFilename {
-                    names[asset.localIdentifier] = name
-                }
+    /// Nil when the item is in no album, or when that isn't known yet.
+    func albumName(of item: MediaItem) -> String? {
+        albumNames[item.id].flatMap { $0.isEmpty ? nil : $0 }
+    }
+
+    /// Reads the file and album names of a few items that are, or soon will be, on screen.
+    func loadNames(for items: [MediaItem]) async {
+        for item in items {
+            guard !Task.isCancelled else { return }
+            let asset = item.asset, id = item.id
+            if fileNames[id] == nil {
+                fileNames[id] = await PhotoReader.read { PhotoReader.fileName(of: asset) }
             }
-            await self?.finishIndexing(names)
+            guard !Task.isCancelled else { return }
+            if albumNameRevisions[id] != revision {
+                let readAt = revision
+                let name = await PhotoReader.read { PhotoReader.albumName(of: asset) }
+                if albumNames[id] != name { albumNames[id] = name }
+                albumNameRevisions[id] = readAt
+            }
         }
     }
 
-    private func finishIndexing(_ names: [String: String]) {
-        fileNames = names
-        isIndexingNames = false
+    var hasAllFileNames: Bool { allItems.allSatisfy { fileNames[$0.id] != nil } }
+
+    /// Reads every file name for Search. Stops when its task is cancelled and continues where it left off.
+    /// Works in small steps, so names needed on screen don't wait for the whole library.
+    func loadAllFileNames() async {
+        let missing = allItems.filter { fileNames[$0.id] == nil }.map(\.asset)
+        var found: [String: String] = [:]
+        for start in stride(from: 0, to: missing.count, by: 10) {
+            guard !Task.isCancelled else { break }
+            let step = Array(missing[start..<min(start + 10, missing.count)])
+            let names = await PhotoReader.read { step.map { ($0.localIdentifier, PhotoReader.fileName(of: $0)) } }
+            for (id, name) in names { found[id] = name }
+            // Each update redraws the screens that show names, so they come in larger groups.
+            if found.count >= 500 {
+                fileNames.merge(found) { _, new in new }
+                found = [:]
+            }
+        }
+        if !found.isEmpty { fileNames.merge(found) { _, new in new } }
     }
 
     private func refreshVisibleItems() {
@@ -188,13 +203,15 @@ final class PhotoLibrary {
     }
 
     /// Items in an album, newest first, excluding MyRoll Trash.
-    func items(in album: MediaAlbum) -> [MediaItem] {
-        let result = PHAsset.fetchAssets(in: album.collection, options: LibrarySnapshot.mediaOptions())
-        var list: [MediaItem] = []
-        result.enumerateObjects { asset, _, _ in
-            if !self.trash.contains(asset.localIdentifier) { list.append(MediaItem(asset: asset)) }
+    func loadItems(in album: MediaAlbum) async -> [MediaItem] {
+        let collection = album.collection
+        let list = await PhotoReader.read {
+            var list: [MediaItem] = []
+            PHAsset.fetchAssets(in: collection, options: LibrarySnapshot.mediaOptions())
+                .enumerateObjects { asset, _, _ in list.append(MediaItem(asset: asset)) }
+            return list
         }
-        return list
+        return list.filter { !trash.contains($0.id) }
     }
 
     /// Latest copy of an item (PHAsset objects are snapshots, e.g. after a favorite change).
@@ -240,10 +257,16 @@ final class PhotoLibrary {
     @discardableResult
     func move(_ items: [MediaItem], from source: MediaAlbum?, to destination: MediaAlbum) async throws -> MoveRecord {
         let sourceCollection = (source?.isEditable == true && source?.id != destination.id) ? source?.collection : nil
+        let target = destination.collection
+        let destinationIDs = await PhotoReader.read { Self.assetIDs(in: target) }
+        var sourceIDs: Set<String>?
+        if let sourceCollection {
+            sourceIDs = await PhotoReader.read { Self.assetIDs(in: sourceCollection) }
+        }
         let plan = MovePlan.make(
             itemIDs: items.map(\.id),
-            destinationIDs: Self.assetIDs(in: destination.collection),
-            sourceIDs: sourceCollection.map { Self.assetIDs(in: $0) }
+            destinationIDs: destinationIDs,
+            sourceIDs: sourceIDs
         )
         let assets = Dictionary(items.map { ($0.id, $0.asset) }, uniquingKeysWith: { first, _ in first })
         let record = MoveRecord(
@@ -280,7 +303,7 @@ final class PhotoLibrary {
         }
     }
 
-    private static func assetIDs(in collection: PHAssetCollection) -> Set<String> {
+    private nonisolated static func assetIDs(in collection: PHAssetCollection) -> Set<String> {
         var ids = Set<String>()
         PHAsset.fetchAssets(in: collection, options: nil).enumerateObjects { asset, _, _ in ids.insert(asset.localIdentifier) }
         return ids
@@ -294,9 +317,14 @@ final class PhotoLibrary {
             let request = PHAssetCollectionChangeRequest.creationRequestForAssetCollection(withTitle: trimmed)
             box.value = request.placeholderForCreatedAssetCollection.localIdentifier
         }
-        reload()
+        await reloadInBackground()
         guard let id = box.value else { return nil }
-        return userAlbums.first { $0.id == id }
+        if let album = userAlbums.first(where: { $0.id == id }) { return album }
+        // Another reload was still running, so the list doesn't have the new album yet.
+        let collection = await PhotoReader.read {
+            PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: [id], options: nil).firstObject
+        }
+        return collection.map { MediaAlbum(collection: $0, count: 0, cover: nil) }
     }
 
     // MARK: MyRoll Trash
@@ -326,8 +354,8 @@ final class PhotoLibrary {
         try await PHPhotoLibrary.shared().performChanges {
             PHAssetChangeRequest.deleteAssets(assets)
         }
+        await reloadInBackground()
         trash.remove(items.map(\.id))
-        reload()
     }
 
     // MARK: Moving to a new iPhone
@@ -355,7 +383,8 @@ final class PhotoLibrary {
 
     /// Copies the original (or edited) file to a temporary folder so it can be shared.
     func exportForSharing(_ item: MediaItem) async throws -> URL {
-        let resources = PHAssetResource.assetResources(for: item.asset)
+        let asset = item.asset
+        let resources = await PhotoReader.read { PHAssetResource.assetResources(for: asset) }
         let preferred: [PHAssetResourceType] = [.fullSizePhoto, .fullSizeVideo, .photo, .video]
         guard let resource = preferred.lazy.compactMap({ type in resources.first { $0.type == type } }).first
                 ?? resources.first else {

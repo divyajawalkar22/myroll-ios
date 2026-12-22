@@ -12,11 +12,6 @@ struct MediaItem: Identifiable, Hashable {
     var date: Date? { asset.creationDate ?? asset.modificationDate }
     var pixelSize: CGSize { CGSize(width: asset.pixelWidth, height: asset.pixelHeight) }
 
-    /// Original file name. Looked up on demand because it is slow for large libraries.
-    func originalFileName() -> String {
-        PHAssetResource.assetResources(for: asset).first?.originalFilename ?? "Untitled"
-    }
-
     static func == (lhs: MediaItem, rhs: MediaItem) -> Bool {
         lhs.id == rhs.id && lhs.asset.isFavorite == rhs.asset.isFavorite
     }
