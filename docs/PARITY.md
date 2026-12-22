@@ -352,8 +352,8 @@ The app uses sample photos in onboarding, the photo access screen and the Pro pa
 | Move to album | Add to the album | Adapted | ◐ | A photo stays in the main library and can be in several albums. Fix the undo bug in section 5. Android then shows the next photo; iOS should too |
 | Hold Move for recent albums | Same gesture | Same | ✅ | |
 | Share | Share sheet | Same | ◐ | Live Photos are shared as a still today; share the moving version too |
-| Video controls, hold for 2×, lock | AVPlayer | Same | ◐ | New seek bar with preview |
-| Sound on or off | AVPlayer | Same | ◐ | Never changes the phone's volume |
+| Reels-style video player | AVPlayer | Same | ◐ | iOS still has the old controls. New design (`A/core/ui/media/VideoPlayer.kt`, `VideoSeekBar.kt`): no buttons while playing, only a thin lime line. Starts on tap, stops at the end. Tap pauses; double-tap or pinch zooms. Hold plays at 2×, and sliding up 56 pt locks it ("2× locked" pill at the top). Dragging the line hides the caption and shows a small picture and time; a tap on it jumps there. The line is 3 pt playing, 5 pt paused, 7 pt dragging, with a 48 pt touch area |
+| Sound on or off | AVPlayer | Same | ◐ | Small button just above play, shown only while paused. The choice is remembered. Muted videos leave the user's music playing. Never changes the phone's volume |
 | Motion photos | Live Photos | Same | ✗ | |
 | Details sheet | PhotoKit | Same | ◐ | |
 | Rename file | A MyRoll-only title | **Not possible** | ✗ | iOS gives the original name as read-only. The title would be used in MyRoll and its search, not in Apple Photos |
