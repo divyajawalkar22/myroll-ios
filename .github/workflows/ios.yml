@@ -68,7 +68,13 @@ jobs:
       - name: Grant photo access (UI test)
         run: |
           set -o pipefail
+          # Records what the app is doing every 30 s, which explains a test that hangs.
+          mkdir -p activity
+          (n=0; while sleep 30; do n=$((n+1)); sample MyRoll 2 -mayDie -file "activity/$n.txt" >/dev/null 2>&1 || true; done) &
+          WATCHER=$!
+          trap 'kill $WATCHER 2>/dev/null || true' EXIT
           $XCB -destination "id=${{ steps.sim.outputs.udid }}" test-without-building -only-testing:MyRollUITests \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 120 -maximum-test-execution-time-allowance 180 \
             | tee uitest.log | grep -E "error:|MYROLL-UITEST|Test Case .* (passed|failed)|\*\* TEST" || true
           grep -q "\*\* TEST EXECUTE SUCCEEDED \*\*" uitest.log
 
@@ -93,6 +99,7 @@ jobs:
           path: |
             xcodebuild.log
             uitest.log
+            activity/
           if-no-files-found: ignore
 
   # Runs beside the tests, so neither waits for the other.
