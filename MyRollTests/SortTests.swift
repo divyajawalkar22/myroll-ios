@@ -94,3 +94,13 @@ final class SizeOrderTests: XCTestCase {
         XCTAssertEqual(ordered(largestFirst: false), ["small", "same-a", "same-b", "big", "cloud"])
     }
 }
+
+final class SessionRecapTests: XCTestCase {
+    func testOnlyARealSessionEarnsARecap() {
+        XCTAssertFalse(SessionRecap(seen: 500).isWorthShowing)
+        XCTAssertFalse(SessionRecap(seen: 29, trashed: 2, moved: 2).isWorthShowing)
+        XCTAssertFalse(SessionRecap(seen: 30, trashed: 1).isWorthShowing)
+        XCTAssertTrue(SessionRecap(seen: 30, trashed: 1, moved: 1).isWorthShowing)
+        XCTAssertTrue(SessionRecap(seen: 5, trashed: 3, moved: 2).isWorthShowing)
+    }
+}

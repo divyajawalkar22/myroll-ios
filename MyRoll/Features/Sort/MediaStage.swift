@@ -25,6 +25,7 @@ struct MediaStage<Header: View>: View {
 
     @Environment(PhotoLibrary.self) private var library
     @Environment(MetadataStore.self) private var metadata
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var drag: CGSize = .zero
     @State private var dragStartX: CGFloat = 0
@@ -36,6 +37,7 @@ struct MediaStage<Header: View>: View {
     @State private var zoomed = false
     @State private var pinching = false
     @State private var favoriteOverrides: [String: Bool] = [:]
+    @State private var heartCount = 0
     @State private var toast: Toast?
     @State private var errorMessage: String?
     @State private var showAlbumPicker = false
@@ -103,6 +105,9 @@ struct MediaStage<Header: View>: View {
                     .padding(12)
                     .accessibilityLabel("Exit full screen")
                 }
+
+                HeartBurst(count: heartCount).id(currentID)
+                ActionStamp(stamp: session.stamp)
 
                 if let toast {
                     VStack {
@@ -248,6 +253,7 @@ struct MediaStage<Header: View>: View {
     /// Shows the next (1) or previous (-1) item.
     private func step(_ delta: Int) {
         guard let index, items.indices.contains(index + delta) else { return settle() }
+        if delta > 0 { session.countSeen() }
         show(items[index + delta].id)
     }
 
@@ -420,6 +426,7 @@ struct MediaStage<Header: View>: View {
         let newValue = !isFavorite(item)
         favoriteOverrides[item.id] = newValue
         Haptics.tick()
+        if newValue && !reduceMotion { heartCount += 1 }
         Task {
             do {
                 try await library.setFavorite(item, newValue)
@@ -455,9 +462,8 @@ struct MediaStage<Header: View>: View {
         if leavesList || index < items.count - 1 { show(nextID(afterRemoving: index)) }
         Task {
             do {
-                let changed = try await session.move(item, from: source, to: album, in: library)
+                try await session.move(item, from: source, to: album, in: library)
                 if leavesList { onItemRemoved(item) }
-                toast = Toast(message: changed ? "Moved to \(album.title)" : "Already in \(album.title)")
             } catch {
                 show(item.id)
                 errorMessage = "Move canceled. The item wasn't changed. \(error.localizedDescription)"

@@ -342,7 +342,7 @@ The app uses sample photos in onboarding, the photo access screen and the Pro pa
 | Browse, zoom, full screen | SwiftUI gestures | Same | ✅ | Zoom to 8×. VoiceOver users go through items and trash them with its own actions |
 | Swipe left to Trash | Same gesture | Adapted | ✅ | See Trash below |
 | Swipe right to undo | Same gesture | Same | ✅ | Ignores both edges, like Android. Also a button under Share |
-| Session recap, action stamps | SwiftUI | Same | ✗ | |
+| Session recap, action stamps | SwiftUI | Same | ✅ | An undone item no longer counts in the recap. The recap says that Trash frees space only once it is emptied |
 | All, Photos, Videos; Newest, Oldest | Same | Same | ✅ | |
 | Largest, Smallest | Cached file sizes | Adapted | ✅ | Read in the background the first time one of these orders is chosen, then remembered. iOS 27 has a public size value (`dataSize`). Older versions measure the file with public methods, which is slower. Items without a known size, such as those only in iCloud, come last |
 | Shuffle | Same maths | Same | ✅ | |

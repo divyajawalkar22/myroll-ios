@@ -177,6 +177,7 @@ struct SortView: View {
         case .shuffle:
             gridMode = false
             startOver(scope: router.sortScope, filter: filter, order: .shuffle)
+            router.sortSession.show("Shuffled")
         case .shortcut(.shuffle):
             startOver(scope: .all, filter: .all, order: .shuffle)
         case .shortcut(.videos):
@@ -192,6 +193,7 @@ struct SortView: View {
     private func pullToRefresh() {
         library.refresh()
         withAnimation { startOver(scope: router.sortScope, filter: filter, order: order) }
+        router.sortSession.show(order == .shuffle ? "Shuffled" : "Refreshed")
     }
 
     /// Shows a list from its first item. Shuffle always gets a new mix.

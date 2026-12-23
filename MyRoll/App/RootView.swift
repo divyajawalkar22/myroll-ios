@@ -50,6 +50,7 @@ struct MainTabView: View {
     @Environment(AppRouter.self) private var router
     @Environment(PhotoLibrary.self) private var library
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var recap: SessionRecap?
 
     private var showsBar: Bool { !router.hidesTabBar && !router.barScrolledAway }
 
@@ -86,6 +87,10 @@ struct MainTabView: View {
             .ignoresSafeArea(.keyboard, edges: .bottom)
         }
         .animation(.easeInOut(duration: 0.2), value: showsBar)
+        .onChange(of: router.selectedTab) { previous, _ in
+            if previous == .sort { recap = router.sortSession.takeRecap(in: library) }
+        }
+        .sheet(item: $recap) { SessionRecapSheet(recap: $0) }
     }
 
     @ViewBuilder
