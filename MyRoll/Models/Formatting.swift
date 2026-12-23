@@ -14,9 +14,10 @@ enum Formatting {
         return "\(bytes) B"
     }
 
-    /// "m:ss", like Android `formatDuration`.
+    /// "m:ss", or "h:mm:ss" from an hour, like Android `formatPlaybackTime`.
     static func duration(_ seconds: TimeInterval) -> String {
         let total = max(0, Int(seconds))
+        if total >= 3600 { return String(format: "%d:%02d:%02d", total / 3600, total / 60 % 60, total % 60) }
         return String(format: "%d:%02d", total / 60, total % 60)
     }
 

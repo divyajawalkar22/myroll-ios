@@ -104,3 +104,26 @@ final class SessionRecapTests: XCTestCase {
         XCTAssertTrue(SessionRecap(seen: 5, trashed: 3, moved: 2).isWorthShowing)
     }
 }
+
+final class VideoLineTests: XCTestCase {
+    func testFractionStartsAndEndsWithTheLine() {
+        XCTAssertEqual(VideoLine.fraction(x: 5, width: 400), 0)
+        XCTAssertEqual(VideoLine.fraction(x: 200, width: 400), 0.5, accuracy: 0.001)
+        XCTAssertEqual(VideoLine.fraction(x: 395, width: 400), 1)
+        XCTAssertEqual(VideoLine.fraction(x: 10, width: 30), 0)
+    }
+
+    func testPreviewKeepsTheShapeAndStaysOnScreen() {
+        XCTAssertEqual(VideoLine.previewSize(of: CGSize(width: 1920, height: 1080)).height, 99, accuracy: 0.01)
+        XCTAssertEqual(VideoLine.previewSize(of: CGSize(width: 1080, height: 1920)).width, 99, accuracy: 0.01)
+        XCTAssertEqual(VideoLine.previewX(fraction: 0, previewWidth: 176, width: 400), 12)
+        XCTAssertEqual(VideoLine.previewX(fraction: 1, previewWidth: 176, width: 400), 212)
+    }
+
+    func testLongVideosDontNeedMorePreviewsOrUpdates() {
+        XCTAssertEqual(VideoLine.previewStep(duration: 5), 0.2)
+        XCTAssertEqual(VideoLine.previewStep(duration: 3600), 30)
+        XCTAssertEqual(VideoLine.tick(duration: 3600), 0.25)
+        XCTAssertEqual(VideoLine.tick(duration: 2), 1.0 / 60, accuracy: 0.0001)
+    }
+}

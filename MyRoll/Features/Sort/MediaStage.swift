@@ -16,6 +16,8 @@ struct MediaStage<Header: View>: View {
     /// Called when undo brings an item back, so the list can show it.
     let onItemReturned: (MediaItem) -> Void
     let session: SortSession
+    /// False while another tab is open: videos stop.
+    var isOnScreen = true
     @Binding var isImmersive: Bool
     /// Pulling down on the first item. Nil turns it off.
     var onRefresh: (() -> Void)? = nil
@@ -26,6 +28,7 @@ struct MediaStage<Header: View>: View {
     @Environment(PhotoLibrary.self) private var library
     @Environment(MetadataStore.self) private var metadata
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
 
     @State private var drag: CGSize = .zero
     @State private var dragStartX: CGFloat = 0
@@ -45,7 +48,10 @@ struct MediaStage<Header: View>: View {
     @State private var shareItem: ShareItem?
     @State private var isPreparingShare = false
     @State private var palette = MovePaletteState()
-    @State private var videoPlaying = false
+    @State private var video = VideoPlayback()
+    /// A held finger belongs to the photo or video, not to the sorter.
+    @State private var holding = false
+    @AppStorage("videoSoundOn") private var videoSoundOn = true
 
     private var index: Int? {
         guard let currentID else { return items.isEmpty ? nil : 0 }
@@ -56,6 +62,8 @@ struct MediaStage<Header: View>: View {
     private var isReadOnly: Bool { sourceAlbum?.isShared ?? false }
 
     private func isFavorite(_ item: MediaItem) -> Bool { favoriteOverrides[item.id] ?? item.isFavorite }
+
+    private var hasSheet: Bool { showAlbumPicker || tagItem != nil || shareItem != nil }
 
     private var limits: ViewerSwipe.Limits {
         ViewerSwipe.Limits(
@@ -90,6 +98,13 @@ struct MediaStage<Header: View>: View {
 
                 if !isImmersive {
                     chrome(size: geo.size)
+                }
+
+                if let item = current, item.isVideo, video.isActive {
+                    VideoOverlay(video: video, videoSize: item.pixelSize, bottom: isImmersive ? 10 : MyRollTabBar.height) {
+                        if !isImmersive { caption(item) }
+                    }
+                    .simultaneousGesture(stageDrag(size: geo.size))
                 }
 
                 if isImmersive {
@@ -128,6 +143,10 @@ struct MediaStage<Header: View>: View {
             settle()
         }
         .onChange(of: zoomed) { if zoomed { settle() } }
+        .onChange(of: isOnScreen) { if !isOnScreen { video.stop() } }
+        .onChange(of: scenePhase) { video.setAppActive(scenePhase == .active) }
+        .onChange(of: hasSheet) { if hasSheet { video.pause() } }
+        .onDisappear { video.stop() }
         .task(id: toast?.id) {
             guard toast != nil else { return }
             try? await Task.sleep(nanoseconds: 4_000_000_000)
@@ -141,7 +160,8 @@ struct MediaStage<Header: View>: View {
         .onChange(of: currentID) {
             zoomed = false
             pinching = false
-            videoPlaying = false
+            holding = false
+            video.stop()
         }
         .sheet(isPresented: $showAlbumPicker) {
             AlbumPickerSheet(excluding: sourceAlbum) { album in move(to: album) }
@@ -196,26 +216,33 @@ struct MediaStage<Header: View>: View {
 
     @ViewBuilder
     private func pageContent(_ item: MediaItem, isCurrent: Bool) -> some View {
-        if item.isVideo, isCurrent {
-            StageVideoView(asset: item.asset, isPlaying: $videoPlaying, showsInfo: !isImmersive,
-                           title: library.displayName(of: item), subtitle: detailLine(item))
+        if item.isVideo {
+            VideoPage(item: item, isCurrent: isCurrent, video: video, soundOn: $videoSoundOn,
+                      isZoomed: $zoomed, isPinching: $pinching, isHolding: $holding, accessibility: accessibility(for: item))
         } else {
             ZoomableMedia(contentSize: item.pixelSize, isCurrent: isCurrent, isZoomed: $zoomed, isPinching: $pinching) { scale in
                 AssetImage(asset: item.asset, contentMode: .fit, pointSize: nil, longestSide: scale > 2 ? 4096 : 2400)
             }
-            .modifier(StageAccessibility(label: "Photo", value: positionText, step: step, trash: isReadOnly ? nil : trashCurrent,
-                                       undo: session.canUndo ? undo : nil))
+            .modifier(accessibility(for: item))
         }
     }
 
-    private var positionText: String { "\((index ?? 0) + 1) of \(items.count)" }
+    private func accessibility(for item: MediaItem) -> StageAccessibility {
+        StageAccessibility(
+            label: item.isVideo ? "Video" : "Photo",
+            value: "\((index ?? 0) + 1) of \(items.count)",
+            step: { step($0) },
+            trash: isReadOnly ? nil : { trashCurrent() },
+            undo: session.canUndo ? { undo() } : nil
+        )
+    }
 
     private func stageDrag(size: CGSize) -> some Gesture {
         // Measured on the whole screen, because swipes can also start on the caption.
         DragGesture(minimumDistance: 12, coordinateSpace: .global)
             .updating($isDragging) { _, state, _ in state = true }
             .onChanged { value in
-                if pinching || zoomed { dragIgnored = true }
+                if pinching || zoomed || holding || video.isScrubbing { dragIgnored = true }
                 guard !dragIgnored else {
                     settle()
                     return
@@ -273,7 +300,7 @@ struct MediaStage<Header: View>: View {
                 LinearGradient(colors: [Color.black.opacity(0.67), .clear], startPoint: .top, endPoint: .bottom)
                     .frame(height: 180)
                 Spacer()
-                if current?.isVideo == false {
+                if !video.isActive {
                     LinearGradient(colors: [.clear, Color.black.opacity(0.8)], startPoint: .top, endPoint: .bottom)
                         .frame(height: 260)
                 }
@@ -283,13 +310,13 @@ struct MediaStage<Header: View>: View {
 
             VStack(spacing: 0) {
                 header()
+                    .opacity(video.hidesControls ? 0 : 1)
                 Spacer()
-                if let item = current, !item.isVideo {
-                    detailsCard(item)
+                // A started video shows its caption above its line instead.
+                if let item = current, !video.isActive {
+                    caption(item)
                         .simultaneousGesture(stageDrag(size: size))
-                        .padding(.leading, 12)
-                        .padding(.trailing, 92)
-                        .padding(.bottom, MyRollTabBar.height + 8)
+                        .padding(.bottom, MyRollTabBar.height)
                 }
             }
 
@@ -299,7 +326,16 @@ struct MediaStage<Header: View>: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
             .padding(.trailing, 10)
             .padding(.bottom, MyRollTabBar.height + 88)
+            .opacity(video.hidesControls ? 0 : 1)
         }
+        .animation(.easeOut(duration: 0.16), value: video.hidesControls)
+    }
+
+    private func caption(_ item: MediaItem) -> some View {
+        detailsCard(item)
+            .padding(.leading, 12)
+            .padding(.trailing, 92)
+            .padding(.bottom, 8)
     }
 
     private func detailLine(_ item: MediaItem) -> String {

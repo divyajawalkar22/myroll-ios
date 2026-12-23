@@ -14,6 +14,7 @@ final class FormattingTests: XCTestCase {
         XCTAssertEqual(Formatting.duration(0), "0:00")
         XCTAssertEqual(Formatting.duration(9.7), "0:09")
         XCTAssertEqual(Formatting.duration(125), "2:05")
+        XCTAssertEqual(Formatting.duration(3725), "1:02:05")
     }
 
     func testGreeting() {

@@ -79,6 +79,7 @@ struct SortView: View {
                     sourceAlbum: scopeAlbum,
                     onItemReturned: bringBack,
                     session: router.sortSession,
+                    isOnScreen: router.selectedTab == .sort,
                     isImmersive: $immersive,
                     onRefresh: pullToRefresh,
                     empty: emptyState
