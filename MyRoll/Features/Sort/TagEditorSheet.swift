@@ -1,185 +1,174 @@
 import SwiftUI
 
-/// "Tag this memory" sheet. Android equivalent: `TagEditorSheet`.
+/// Tags on one item, shown like comments: the tags on it as a list, the other tags as chips, and a box to add one.
+/// Every change is saved at once. Android equivalent: `TagEditorSheet`.
 struct TagEditorSheet: View {
     let item: MediaItem
-    let onSaved: (String) -> Void
 
     @Environment(MetadataStore.self) private var metadata
-    @Environment(\.dismiss) private var dismiss
-    @State private var tags: [String] = []
-    @State private var text = ""
-    @State private var loaded = false
+    @State private var draft = ""
+    @State private var shake: CGFloat = 0
+    @State private var renaming: String?
+    @State private var newName = ""
+    @State private var deleting: String?
 
-    private var query: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var tags: [String] { metadata.tags(for: item.id) }
+    private var isFull: Bool { tags.count >= MetadataStore.maxTags }
 
-    private var suggestions: [MetadataStore.TagInfo] {
-        metadata.tagSuggestions.filter { info in
-            !tags.contains { $0.caseInsensitiveCompare(info.name) == .orderedSame }
-                && (query.isEmpty || info.name.localizedCaseInsensitiveContains(query))
-        }
-    }
+    private func isOnItem(_ tag: String) -> Bool { tags.contains { $0.lowercased() == tag.lowercased() } }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Tag this memory").scaledFont(22, weight: .semibold)
-            Text("Your tags stay private in this app and help Search find this item.")
-                .scaledFont(13)
+        let counts = metadata.tagCounts
+        let suggestions = metadata.tagSuggestions.filter { !isOnItem($0.name) }
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Tags · on this \(item.isVideo ? "video" : "photo")")
+                .scaledFont(13, weight: .heavy)
                 .foregroundStyle(Palette.muted)
-
-            HStack(spacing: 10) {
-                TextField("Search or create a tag", text: $text)
-                    .textInputAutocapitalization(.words)
-                    .submitLabel(.done)
-                    .onSubmit(add)
-                    .onChange(of: text) { if text.count > 32 { text = String(text.prefix(32)) } }
-                    .padding(.horizontal, 14)
-                    .frame(height: 46)
-                    .background(Palette.panelRaised, in: RoundedRectangle(cornerRadius: 14))
-                Button("Add", action: add)
-                    .scaledFont(14, weight: .semibold)
-                    .foregroundStyle(Palette.lime)
-                    .disabled(query.isEmpty)
-            }
+                .accessibilityAddTraits(.isHeader)
+                .padding(.horizontal, 16)
+                .padding(.top, 24)
+                .padding(.bottom, 8)
 
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    SectionLabel(text: "On this item")
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(tags, id: \.self) { tag in
+                        row(tag, count: counts[tag.lowercased()] ?? 0)
+                            .transition(.move(edge: .top).combined(with: .opacity))
+                    }
                     if tags.isEmpty {
-                        Text("No tags yet. Add one above, like Travel or Birthday.")
-                            .scaledFont(13)
-                            .foregroundStyle(Palette.muted)
-                    } else {
-                        FlowLayout(spacing: 8) {
-                            ForEach(tags, id: \.self) { tag in
-                                Button {
-                                    withAnimation { tags.removeAll { $0 == tag } }
-                                } label: {
-                                    HStack(spacing: 5) {
-                                        Text(tag)
-                                        Image(systemName: "xmark").scaledFont(9, weight: .bold)
-                                    }
-                                    .scaledFont(12, weight: .semibold)
-                                    .foregroundStyle(Palette.ink)
-                                    .padding(.horizontal, 13)
-                                    .padding(.vertical, 9)
-                                    .background(Palette.lime, in: RoundedRectangle(cornerRadius: 18))
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel("Remove tag \(tag)")
-                            }
-                        }
-                    }
-
-                    let pinned = suggestions.filter(\.pinned)
-                    let recent = suggestions.filter { !$0.pinned }
-                    if !pinned.isEmpty {
-                        SectionLabel(text: "Pinned")
-                        suggestionChips(pinned)
-                    }
-                    if !recent.isEmpty {
-                        SectionLabel(text: "Recently used")
-                        suggestionChips(recent)
+                        Text("No tags yet").scaledFont(12).foregroundStyle(Palette.muted).padding(.horizontal, 16).padding(.vertical, 8)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .scrollBounceBehavior(.basedOnSize)
 
-            HStack {
-                Button("Cancel") { dismiss() }.foregroundStyle(Palette.muted)
-                Spacer()
-                Button("Save tags") {
-                    let wasTagged = !metadata.tags(for: item.id).isEmpty
-                    metadata.setTags(tags, for: item.id)
-                    onSaved(tags.isEmpty ? (wasTagged ? "Tags removed" : "No tags added") : "Tags saved")
-                    dismiss()
+            if !suggestions.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) { ForEach(suggestions) { chip($0) } }.padding(.horizontal, 12)
                 }
-                .scaledFont(15, weight: .semibold)
-                .foregroundStyle(Palette.lime)
+                .offset(x: shake)
+                .padding(.top, 10)
             }
+            input.padding(.horizontal, 10).padding(.top, 10).padding(.bottom, 8)
         }
-        .padding(20)
         .foregroundStyle(Palette.softWhite)
-        .background(Palette.panel)
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.height(380), .large])
         .presentationBackground(Palette.panel)
         .presentationDragIndicator(.visible)
-        .onAppear {
-            guard !loaded else { return }
-            loaded = true
-            tags = metadata.tags(for: item.id)
+        .alert("Rename tag", isPresented: isPresented($renaming), presenting: renaming) { tag in
+            TextField("Tag", text: $newName).textInputAutocapitalization(.words)
+            Button("Cancel", role: .cancel) {}
+            Button("Rename") { withAnimation { metadata.renameTag(tag, to: newName) } }
+        }
+        .alert("Delete tag", isPresented: isPresented($deleting), presenting: deleting) { tag in
+            Button("Cancel", role: .cancel) {}
+            Button("Delete", role: .destructive) { withAnimation { metadata.deleteTag(tag) } }
+        } message: { tag in
+            Text("Delete tag “\(tag)” from all photos?")
         }
     }
 
-    private func suggestionChips(_ list: [MetadataStore.TagInfo]) -> some View {
-        FlowLayout(spacing: 8) {
-            ForEach(list) { info in
-                HStack(spacing: 0) {
-                    Button {
-                        withAnimation { tags = MetadataStore.normalizeTags(tags + [info.name]) }
-                    } label: {
-                        Text(info.name)
-                            .scaledFont(12, weight: .medium)
-                            .padding(.leading, 13)
-                            .padding(.trailing, 6)
-                            .padding(.vertical, 9)
-                    }
-                    Button {
-                        metadata.togglePin(info.name)
-                    } label: {
-                        Image(systemName: info.pinned ? "star.fill" : "star")
-                            .scaledFont(11)
-                            .foregroundStyle(info.pinned ? Palette.lime : Palette.muted)
-                            .frame(width: 34, height: 34)
-                    }
-                    .accessibilityLabel(info.pinned ? "Unpin \(info.name)" : "Pin \(info.name)")
-                }
-                .buttonStyle(.plain)
-                .background(Palette.panelRaised, in: RoundedRectangle(cornerRadius: 18))
+    private func isPresented(_ tag: Binding<String?>) -> Binding<Bool> {
+        Binding(get: { tag.wrappedValue != nil }, set: { if !$0 { tag.wrappedValue = nil } })
+    }
+
+    private func row(_ tag: String, count: Int) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: "tag")
+                .scaledFont(15)
+                .foregroundStyle(Palette.lime)
+                .frame(width: 36, height: 36)
+                .background(Palette.panelRaised, in: Circle())
+            VStack(alignment: .leading, spacing: 0) {
+                Text(tag).scaledFont(15, weight: .heavy)
+                if count > 0 { Text(count == 1 ? "1 photo" : "\(count) photos").scaledFont(12).foregroundStyle(Palette.muted) }
             }
-        }
-    }
-
-    private func add() {
-        guard !query.isEmpty else { return }
-        withAnimation { tags = MetadataStore.normalizeTags(tags + [query]) }
-        text = ""
-    }
-}
-
-/// Wrapping row layout for chips.
-struct FlowLayout: Layout {
-    var spacing: CGFloat = 8
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let maxWidth = proposal.width ?? .infinity
-        var x: CGFloat = 0, y: CGFloat = 0, rowHeight: CGFloat = 0, widest: CGFloat = 0
-        for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
-            if x > 0, x + size.width > maxWidth {
-                x = 0
-                y += rowHeight + spacing
-                rowHeight = 0
+            .lineLimit(1)
+            Spacer(minLength: 0)
+            Button { withAnimation { metadata.setTags(tags.filter { $0 != tag }, for: item.id) } } label: {
+                Image(systemName: "xmark").scaledFont(13, weight: .semibold).foregroundStyle(Palette.muted).frame(width: 44, height: 44)
             }
-            x += size.width + spacing
-            rowHeight = max(rowHeight, size.height)
-            widest = max(widest, x - spacing)
+            .buttonStyle(.plain)
+            .accessibilityLabel("Remove \(tag)")
         }
-        return CGSize(width: proposal.width ?? widest, height: y + rowHeight)
+        .padding(.leading, 16)
+        .padding(.trailing, 6)
+        .padding(.vertical, 2)
+        .contentShape(Rectangle())
+        .contextMenu { options(tag) }
     }
 
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var x = bounds.minX, y = bounds.minY, rowHeight: CGFloat = 0
-        for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
-            if x > bounds.minX, x + size.width > bounds.maxX {
-                x = bounds.minX
-                y += rowHeight + spacing
-                rowHeight = 0
-            }
-            subview.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
-            x += size.width + spacing
-            rowHeight = max(rowHeight, size.height)
+    private func chip(_ info: MetadataStore.TagInfo) -> some View {
+        Button { if isFull { shakeChips() } else { add(info.name) } } label: {
+            Text(info.pinned ? "★ \(info.name)" : info.name)
+                .scaledFont(13, weight: .semibold)
+                .foregroundStyle(Palette.muted)
+                .lineLimit(1)
+                .padding(.horizontal, 14)
+                .frame(minHeight: 34)
+                .overlay { Capsule().strokeBorder(Palette.panelRaised, lineWidth: 1) }
+                .contentShape(Capsule())
         }
+        .buttonStyle(.plain)
+        .contextMenu { options(info.name) }
+        .accessibilityLabel("Add \(info.name)")
+    }
+
+    @ViewBuilder
+    private func options(_ tag: String) -> some View {
+        let isPinned = metadata.tagLibrary[tag.lowercased()]?.pinned == true
+        Button(isPinned ? "Unpin" : "Pin to top", systemImage: isPinned ? "star.slash" : "star") { metadata.togglePin(tag) }
+        Button("Rename", systemImage: "pencil") {
+            newName = tag
+            renaming = tag
+        }
+        Button("Delete tag", systemImage: "trash", role: .destructive) { deleting = tag }
+    }
+
+    private var input: some View {
+        HStack(spacing: 8) {
+            TextField("", text: $draft, prompt: Text(isFull ? "\(MetadataStore.maxTags) tags max" : "Add a tag…").foregroundStyle(Palette.muted))
+                .textInputAutocapitalization(.words)
+                .submitLabel(.send)
+                .onSubmit(submit)
+                .onChange(of: draft) { if draft.count > 32 { draft = String(draft.prefix(32)) } }
+                .scaledFont(14)
+                .padding(.horizontal, 16)
+                .frame(minHeight: 42)
+                .background(Palette.ink, in: Capsule())
+                .overlay { Capsule().strokeBorder(Palette.panelRaised, lineWidth: 1) }
+                .accessibilityLabel("New tag")
+            Button(action: submit) {
+                Image(systemName: "arrow.up")
+                    .scaledFont(16, weight: .bold)
+                    .foregroundStyle(Palette.onLime)
+                    .frame(width: 42, height: 42)
+                    .background(Palette.lime, in: Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Add tag")
+        }
+        .disabled(isFull)
+        .opacity(isFull ? 0.5 : 1)
+    }
+
+    private func submit() {
+        let typed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !typed.isEmpty else { return }
+        add(metadata.tagLibrary[typed.lowercased()]?.name ?? typed)
+        draft = ""
+    }
+
+    private func add(_ tag: String) {
+        guard !isFull, !isOnItem(tag) else { return }
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) { metadata.setTags(tags + [tag], for: item.id) }
+    }
+
+    /// "No": the item already has all the tags it can carry.
+    private func shakeChips() {
+        Haptics.press()
+        shake = 10
+        withAnimation(.spring(response: 0.15, dampingFraction: 0.2)) { shake = 0 }
     }
 }

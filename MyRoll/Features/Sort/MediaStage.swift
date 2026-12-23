@@ -82,9 +82,7 @@ struct MediaStage<Header: View>: View {
             .sheet(isPresented: $showAlbumPicker) {
                 AlbumPickerSheet(excluding: sourceAlbum) { album in move(to: album) }
             }
-            .sheet(item: $tagItem) { item in
-                TagEditorSheet(item: item) { message in toast = Toast(message: message) }
-            }
+            .sheet(item: $tagItem) { TagEditorSheet(item: $0) }
             .sheet(item: $detailsItem) { MediaDetailsSheet(item: $0) }
             .sheet(item: $shareItem) { item in
                 ShareSheet(items: item.contents).ignoresSafeArea()

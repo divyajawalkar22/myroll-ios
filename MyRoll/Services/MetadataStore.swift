@@ -97,7 +97,40 @@ final class MetadataStore {
 
     func tags(for itemID: String) -> [String] { tagsByItem[itemID] ?? [] }
 
-    var taggedItemCount: Int { tagsByItem.values.filter { !$0.isEmpty }.count }
+    /// A photo or video carries at most this many tags. Same as Android `MaxTagsPerPhoto`.
+    nonisolated static let maxTags = 4
+
+    /// How many items carry each tag, by the tag in lower case.
+    var tagCounts: [String: Int] {
+        tagsByItem.values.joined().reduce(into: [:]) { $0[$1.lowercased(), default: 0] += 1 }
+    }
+
+    /// Renames a tag on every item. When the new name is already a tag, the two become one.
+    func renameTag(_ old: String, to newName: String) {
+        guard let name = Self.normalizeTags([newName]).first, name != old else { return }
+        let isSame = name.lowercased() == old.lowercased()
+        let target = isSame ? name : tagLibrary[name.lowercased()]?.name ?? name
+        for (id, tags) in tagsByItem where tags.contains(where: { $0.lowercased() == old.lowercased() }) {
+            tagsByItem[id] = Self.normalizeTags(tags.map { $0.lowercased() == old.lowercased() ? target : $0 })
+        }
+        let previous = tagLibrary.removeValue(forKey: old.lowercased())
+        let existing = tagLibrary[target.lowercased()]
+        tagLibrary[target.lowercased()] = TagInfo(
+            name: target, pinned: previous?.pinned == true || existing?.pinned == true,
+            lastUsed: max(previous?.lastUsed ?? .distantPast, existing?.lastUsed ?? .distantPast)
+        )
+        save()
+    }
+
+    /// Takes a tag off every item and forgets it.
+    func deleteTag(_ tag: String) {
+        for (id, tags) in tagsByItem where tags.contains(where: { $0.lowercased() == tag.lowercased() }) {
+            let left = tags.filter { $0.lowercased() != tag.lowercased() }
+            tagsByItem[id] = left.isEmpty ? nil : left
+        }
+        tagLibrary[tag.lowercased()] = nil
+        save()
+    }
 
     func setTags(_ tags: [String], for itemID: String) {
         let clean = Self.normalizeTags(tags)
