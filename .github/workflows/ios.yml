@@ -69,7 +69,7 @@ jobs:
         run: |
           set -o pipefail
           $XCB -destination "id=${{ steps.sim.outputs.udid }}" test-without-building -only-testing:MyRollUITests \
-            -test-timeouts-enabled YES -default-test-execution-time-allowance 120 -maximum-test-execution-time-allowance 180 \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 120 -maximum-test-execution-time-allowance 300 \
             -resultBundlePath UITests.xcresult \
             | tee uitest.log | grep -E "error:|MYROLL-UITEST|Test Case .* (passed|failed)|\*\* TEST" || true
           grep -q "\*\* TEST EXECUTE SUCCEEDED \*\*" uitest.log

@@ -6,6 +6,10 @@ final class GrantPhotoAccessUITests: XCTestCase {
     private let allowLabels = ["Allow Full Access", "Allow Access to All Photos"]
 
     func testGrantPhotoAccess() {
+        // The first test on a fresh simulator. Opening the app alone has taken 112 seconds there,
+        // and the prompt below may take up to 90. The other tests keep the normal 2 minutes.
+        executionTimeAllowance = 300
+
         let app = XCUIApplication()
         app.launchArguments += ["-screenshotOnboardingSeen", "YES"]
         app.launch()
