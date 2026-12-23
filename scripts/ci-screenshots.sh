@@ -35,6 +35,10 @@ elif [ "$PHASE" = "before" ]; then
   xcrun simctl install "$UDID" "$APP"
   step "Installed"
   shot 01-permission -screenshotOnboardingSeen YES
+  # Xcode can close an app at once only when Xcode opened it. Left open, this one took the first
+  # UI test up to 112 seconds to close, and once it never closed, so no test could see any photos.
+  xcrun simctl terminate "$UDID" "$BUNDLE"
+  step "Closed"
 else
   shot 02-onboarding -screenshotOnboardingSeen NO
   shot 03-home -screenshotOnboardingSeen YES -screenshotTab home
