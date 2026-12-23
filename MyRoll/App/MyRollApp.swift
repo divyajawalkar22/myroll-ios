@@ -13,7 +13,10 @@ struct MyRollApp: App {
         navBar.backgroundColor = UIColor(Palette.ink)
         navBar.shadowColor = .clear
         navBar.titleTextAttributes = [.foregroundColor: UIColor(Palette.softWhite)]
-        navBar.largeTitleTextAttributes = [.foregroundColor: UIColor(Palette.softWhite)]
+        navBar.largeTitleTextAttributes = [
+            .foregroundColor: UIColor(Palette.softWhite),
+            .font: UIFontMetrics(forTextStyle: .largeTitle).scaledFont(for: .systemFont(ofSize: 34, weight: .black), maximumPointSize: 44),
+        ]
         UINavigationBar.appearance().standardAppearance = navBar
         UINavigationBar.appearance().scrollEdgeAppearance = navBar
         UINavigationBar.appearance().compactAppearance = navBar
@@ -33,6 +36,13 @@ struct MyRollApp: App {
     }
 }
 
+struct SortPosition: Equatable {
+    let item: MediaItem
+    let index: Int
+    let count: Int
+    var progress: Double { count > 1 ? Double(index + 1) / Double(count) : 0 }
+}
+
 /// App-wide navigation state.
 @MainActor
 @Observable
@@ -50,6 +60,8 @@ final class AppRouter {
     private(set) var retaps: [AppTab: Int] = [:]
     /// What the user did in the Sort tab, for undo and the recap.
     let sortSession = SortSession()
+    /// Where the user is in the Sort tab, for Home's Continue circle.
+    var sortPosition: SortPosition?
     /// Hidden while the Sort viewer is in full-screen mode.
     var hidesTabBar = false
     /// The bar steps aside while the user scrolls down a list.

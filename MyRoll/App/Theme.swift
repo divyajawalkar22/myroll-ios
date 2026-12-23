@@ -27,6 +27,11 @@ enum Palette {
     static let danger = Color(hex: 0xFF6B6B)
     static let trashRed = Color(hex: 0xFF476F)
     static let videoBlue = Color(hex: 0x5A78FF)
+    /// Videos and screenshots in the stats card and storage bar.
+    static let statsVideo = Color(hex: 0x7FA0FF)
+    static let statsScreenshot = Color(hex: 0x6B6B73)
+    /// The dashed outline of "New album".
+    static let dashedLine = Color(hex: 0x3A3A40)
     static let moveButton = panelRaised.opacity(0.91)
 }
 

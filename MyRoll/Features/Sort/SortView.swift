@@ -92,7 +92,10 @@ struct SortView: View {
             ensureCurrent(items)
             handleRequest()
         }
-        .onChange(of: items.count) { ensureCurrent(items) }
+        .onChange(of: items.count) {
+            ensureCurrent(items)
+            sharePosition(in: items)
+        }
         .task(id: "\(router.sortScope)|\(library.revision)") {
             guard let album = scopeAlbum else { albumContents = nil; return }
             let loaded = await library.loadItems(in: album)
@@ -103,10 +106,19 @@ struct SortView: View {
         }
         .onChange(of: currentID) {
             if let currentID { lastSortedID = currentID }
+            sharePosition(in: items)
         }
         .onChange(of: immersive) { router.hidesTabBar = immersive }
         .onChange(of: gridMode) { router.barScrolledAway = false }
         .onChange(of: router.sortRequest) { handleRequest() }
+    }
+
+    private func sharePosition(in items: [MediaItem]) {
+        guard let index = items.firstIndex(where: { $0.id == currentID }) else {
+            router.sortPosition = nil
+            return
+        }
+        router.sortPosition = SortPosition(item: items[index], index: index, count: items.count)
     }
 
     private var emptyState: EmptyState {
