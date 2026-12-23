@@ -2,45 +2,59 @@ import SwiftUI
 import UIKit
 
 private enum YouRoute: Hashable {
-    case favorites, trash, settings, privacy, help, guidelines
+    case trash, settings, privacy, help, guidelines
 }
 
-/// You tab. Android equivalent: `YouTabContent`.
+/// You tab: profile, storage, and the Favorites, Tagged and Trash grids. Android equivalent: `YouTabContent`.
 struct YouView: View {
+    private enum Shelf: Int, CaseIterable {
+        case favorites, tagged, trash
+
+        var title: String {
+            switch self {
+            case .favorites: return "Favorites"
+            case .tagged: return "Tagged"
+            case .trash: return "Trash"
+            }
+        }
+    }
+
     @Environment(PhotoLibrary.self) private var library
     @Environment(MetadataStore.self) private var metadata
+    @Environment(AppRouter.self) private var router
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("profileName") private var profileName = ""
-    @AppStorage("youShowsTrash") private var showsTrash = false
-    @State private var editingName = false
-    @State private var nameDraft = ""
-    @State private var showAvatarPicker = false
+    @State private var shelf = Shelf.favorites
+    /// New content slides in from the side it was swiped from.
+    @State private var slide: CGFloat = 0
+    @State private var isEditingProfile = false
+    @State private var isViewingAvatar = false
+    /// Edit profile opens once the large photo has closed.
+    @State private var editsAfterAvatar = false
     @State private var viewer: ViewerRequest?
-    @State private var trashPreview: MediaItem?
-    @State private var noSelection: Set<String> = []
+    @State private var trashItem: MediaItem?
     @State private var path = NavigationPath()
 
+    private var tagged: [MediaItem] { library.items.filter { !metadata.tags(for: $0.id).isEmpty } }
+
     var body: some View {
+        let tagged = self.tagged
         NavigationStack(path: $path) {
             TabScrollView(tab: .you) {
-                VStack(alignment: .leading, spacing: 18) {
-                    profileHeader
-                    HStack(spacing: 8) {
-                        StatTile(value: "\(library.items.count)", label: "Items")
-                        StatTile(value: library.canUseAlbums ? "\(library.userAlbums.count)" : "–", label: "Albums")
-                        StatTile(value: "\(metadata.taggedItemCount)", label: "Tagged")
-                    }
-                    LibraryBreakdownCard(items: library.items)
-                    collectionChips
-                    if showsTrash { trashGrid } else { favoritesGrid }
+                VStack(spacing: 0) {
+                    profile(tagged: tagged.count)
+                    StorageBar(items: library.items).padding(.horizontal, 12).padding(.bottom, 8)
+                    tabs
+                    grid(tagged: tagged).offset(x: slide)
                 }
-                .padding(16)
+                .padding(.bottom, 16)
             }
             .scrollIndicators(.hidden)
+            .simultaneousGesture(swipe)
             .background(Palette.ink)
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: YouRoute.self) { route in
                 switch route {
-                case .favorites: MediaLibraryScreen(title: "Favorites", items: library.favorites)
                 case .trash: MediaLibraryScreen(title: "Trash", items: library.trashedItems, isTrash: true, grouped: false)
                 case .settings: SettingsView()
                 case .privacy: PrivacyView()
@@ -49,273 +63,242 @@ struct YouView: View {
                 }
             }
             .mediaViewer($viewer)
-            .alert("Your name", isPresented: $editingName) {
-                TextField("Name", text: $nameDraft)
-                Button("Cancel", role: .cancel) {}
-                Button("Save") {
-                    profileName = String(nameDraft.trimmingCharacters(in: .whitespacesAndNewlines).prefix(40))
-                }
-            } message: {
-                Text("Used for your greeting on Home. Stored only on this iPhone.")
+            .fullScreenCover(isPresented: $isEditingProfile) { EditProfileSheet() }
+            .sheet(isPresented: $isViewingAvatar) {
+                if editsAfterAvatar { isEditingProfile = true }
+                editsAfterAvatar = false
+            } content: {
+                AvatarViewer { editsAfterAvatar = true }
             }
-            .sheet(isPresented: $showAvatarPicker) { AvatarPickerSheet() }
-            .sheet(item: $trashPreview) { item in TrashPreviewSheet(item: item) }
+            .fullScreenCover(item: $trashItem) { TrashViewer(startID: $0.id) }
         }
         .tabRoot(.you, path: $path)
     }
 
-    // MARK: Header
+    /// Sideways moves between the three grids. From the right edge it opens Settings.
+    private var swipe: some Gesture {
+        DragGesture(minimumDistance: 20, coordinateSpace: .global).onEnded { value in
+            let width = value.translation.width
+            guard abs(width) > 60, abs(width) > abs(value.translation.height) * 1.5 else { return }
+            let screen = UIApplication.shared.topViewController?.view.bounds.width ?? 0
+            if width < 0, screen > 0, value.startLocation.x > screen - 28 {
+                path.append(YouRoute.settings)
+            } else if let next = Shelf(rawValue: shelf.rawValue + (width < 0 ? 1 : -1)) {
+                select(next)
+            }
+        }
+    }
 
-    private var profileHeader: some View {
-        HStack(spacing: 14) {
-            Button { showAvatarPicker = true } label: { ProfileAvatar(size: 52) }
+    private func select(_ next: Shelf) {
+        guard next != shelf else { return }
+        let direction: CGFloat = next.rawValue > shelf.rawValue ? 1 : -1
+        shelf = next
+        guard !reduceMotion else { return }
+        slide = direction * 120
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { slide = 0 }
+    }
+
+    // MARK: Profile
+
+    private func profile(tagged: Int) -> some View {
+        let videos = library.items.filter(\.isVideo).count
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 12) {
+                Button { if metadata.avatarID == nil { isEditingProfile = true } else { isViewingAvatar = true } } label: {
+                    ProfileAvatar(size: 76)
+                }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Change profile photo")
-            VStack(alignment: .leading, spacing: 3) {
-                Text(profileName.isEmpty ? "Your space" : profileName).scaledFont(22, weight: .semibold).lineLimit(1)
-                Text("\(library.items.count) items in gallery").scaledFont(12).foregroundStyle(Palette.muted)
+                .accessibilityLabel(metadata.avatarID == nil ? "Add a profile photo" : "See profile photo")
+                HStack {
+                    stat((library.items.count - videos).formatted(), "Photos")
+                    stat(videos.formatted(), "Videos")
+                    stat(library.canUseAlbums ? library.userAlbums.count.formatted() : "–", "Albums")
+                }
             }
-            Spacer()
-            Button {
-                nameDraft = profileName
-                editingName = true
-            } label: {
-                Image(systemName: "pencil").frame(width: 36, height: 36).background(Palette.panel, in: Circle())
+            .padding(.top, 12)
+            .padding(.bottom, 8)
+
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(profileName.isEmpty ? "Your space" : profileName).scaledFont(15, weight: .bold)
+                    Text("\(library.favorites.count.formatted()) favorites · \(tagged.formatted()) tagged")
+                        .scaledFont(13)
+                        .foregroundStyle(Palette.muted)
+                }
+                .lineLimit(1)
+                Spacer()
+                NavigationLink(value: YouRoute.settings) {
+                    Image(systemName: "gearshape.fill").scaledFont(19).frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Settings")
+                .padding(.trailing, -10)
             }
-            .accessibilityLabel("Edit name")
-            NavigationLink(value: YouRoute.settings) {
-                Image(systemName: "gearshape").frame(width: 36, height: 36).background(Palette.panel, in: Circle())
+
+            HStack(spacing: 6) {
+                Button("Edit profile") { isEditingProfile = true }
+                Button("Media access") {
+                    if library.access == .limited { library.presentLimitedPicker() } else { UIApplication.shared.openAppSettings() }
+                }
             }
-            .accessibilityLabel("Settings")
+            .buttonStyle(ProfileButtonStyle())
+            .padding(.top, 10)
+            .padding(.bottom, 14)
         }
         .foregroundStyle(Palette.softWhite)
+        .padding(.horizontal, 16)
     }
 
-    // MARK: Favorites / Trash
-
-    private var collectionChips: some View {
-        HStack(spacing: 8) {
-            chip("Favorites", selected: !showsTrash) { showsTrash = false }
-            chip("Trash", selected: showsTrash) { showsTrash = true }
-            Spacer()
-            let count = showsTrash ? library.trashedItems.count : library.favorites.count
-            NavigationLink(value: showsTrash ? YouRoute.trash : YouRoute.favorites) {
-                Text("See all (\(count))").scaledFont(12, weight: .semibold).foregroundStyle(Palette.lime)
-            }
+    private func stat(_ value: String, _ label: String) -> some View {
+        VStack(spacing: 1) {
+            Text(value).scaledFont(18, weight: .heavy).minimumScaleFactor(0.6)
+            Text(label).scaledFont(13).opacity(0.85)
         }
+        .lineLimit(1)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
     }
 
-    private func chip(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
-        Button {
-            withAnimation(.easeInOut(duration: 0.2)) { action() }
-        } label: {
-            Text(title)
-                .scaledFont(13, weight: .semibold)
-                .foregroundStyle(selected ? Palette.lime : Palette.muted)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
-                .background(selected ? Palette.panelRaised : Palette.panel, in: Capsule())
-        }
-        .buttonStyle(.plain)
-    }
+    // MARK: Favorites, Tagged, Trash
 
-    @ViewBuilder
-    private var favoritesGrid: some View {
-        let favorites = Array(library.favorites.prefix(30))
-        if favorites.isEmpty {
-            EmptyState(icon: "heart", title: "No favorites yet", message: "Tap the heart while sorting to keep a favorite close.")
-                .padding(.top, 20)
-        } else {
-            MediaGrid(items: favorites, selection: $noSelection, grouped: false) { item in
-                viewer = ViewerRequest(items: favorites, startID: item.id, title: "Favorites")
-            }
-            .padding(.horizontal, -6)
-        }
-    }
-
-    @ViewBuilder
-    private var trashGrid: some View {
-        let trashed = Array(library.trashedItems.prefix(20))
-        Text("Items in Trash can be restored. They're only hidden in MyRoll until you delete them from See all.")
-            .scaledFont(12)
-            .foregroundStyle(Palette.muted)
-        if trashed.isEmpty {
-            EmptyState(icon: "trash", title: "Trash is empty", message: "Items you swipe left will appear here.")
-                .padding(.top, 20)
-        } else {
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                ForEach(trashed) { item in
-                    TrashCard(item: item) { trashPreview = item }
-                        .transition(.scale(scale: 0.9).combined(with: .opacity))
+    private var tabs: some View {
+        HStack(spacing: 0) {
+            ForEach(Shelf.allCases, id: \.self) { tab in
+                let isSelected = tab == shelf
+                Button { select(tab) } label: {
+                    VStack(spacing: 0) {
+                        HStack(spacing: 5) {
+                            Image(systemName: icon(of: tab)).font(.system(size: 20)).frame(height: 24)
+                            if tab == .trash, !library.trashedItems.isEmpty {
+                                Text(library.trashedItems.count.formatted()).scaledFont(13, weight: .semibold)
+                            }
+                        }
+                        .foregroundStyle(isSelected ? Palette.softWhite : Palette.muted)
+                        .padding(.vertical, 12)
+                        Rectangle().fill(isSelected ? Palette.softWhite : .clear).frame(height: 1.5).padding(.horizontal, 32)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel(tab.title)
+                .accessibilityIdentifier("you-\(tab.title.lowercased())")
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
-            .animation(.spring(response: 0.3, dampingFraction: 0.85), value: trashed.map(\.id))
         }
+        .overlay(alignment: .bottom) { Palette.panelRaised.frame(height: 1).offset(y: 1) }
+    }
+
+    private func icon(of tab: Shelf) -> String {
+        switch tab {
+        case .favorites: return shelf == .favorites ? "heart.fill" : "heart"
+        case .tagged: return "tag"
+        case .trash: return "trash"
+        }
+    }
+
+    @ViewBuilder
+    private func grid(tagged: [MediaItem]) -> some View {
+        switch shelf {
+        case .favorites:
+            let items = library.favorites
+            if items.isEmpty {
+                empty("No favorites yet", "Tap the heart while sorting to keep a favorite close.")
+            } else {
+                thumbnails(items) { viewer = ViewerRequest(items: items, startID: $0.id, title: "Favorites") }
+            }
+        case .tagged:
+            if tagged.isEmpty {
+                empty("No tags yet", "Tap the tag button while sorting to label a photo.")
+            } else {
+                thumbnails(tagged) { viewer = ViewerRequest(items: tagged, startID: $0.id, title: "Tagged") }
+            }
+        case .trash:
+            let items = library.trashedItems
+            if items.isEmpty {
+                empty("Trash is empty", "Items you swipe left will appear here.")
+            } else {
+                HStack {
+                    Text("Tap to restore").scaledFont(12).foregroundStyle(Palette.muted)
+                    Spacer()
+                    NavigationLink(value: YouRoute.trash) {
+                        Text("Select").scaledFont(13, weight: .semibold).foregroundStyle(Palette.softWhite).frame(minHeight: 44)
+                    }
+                }
+                .padding(.horizontal, 16)
+                thumbnails(items) { trashItem = $0 }
+            }
+        }
+    }
+
+    private func empty(_ title: String, _ message: String) -> some View {
+        EmptyState(icon: "heart.fill", title: title, message: message).frame(minHeight: 260)
+    }
+
+    private func thumbnails(_ items: [MediaItem], onOpen: @escaping (MediaItem) -> Void) -> some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 3), spacing: 2) {
+            ForEach(items) { item in
+                Button { onOpen(item) } label: { PlainThumbnail(item: item) }.buttonStyle(.plain)
+            }
+        }
+        .padding(.top, 2)
     }
 }
 
-/// Library split bar (photos lime / videos blue). Android `StorageBreakdownCard`, by count.
-private struct LibraryBreakdownCard: View {
+/// How much space photos and videos take, on one line. Shows counts until every size is known.
+/// Android equivalent: `StorageCard`.
+private struct StorageBar: View {
     let items: [MediaItem]
 
+    @Environment(PhotoLibrary.self) private var library
+    @Environment(AppRouter.self) private var router
+    /// Bytes of photos and of videos.
+    @State private var bytes: (photos: Int64, videos: Int64)?
+
     var body: some View {
-        let videos = items.filter(\.isVideo).count
-        let photos = items.count - videos
-        let total = max(items.count, 1)
-        let photoShare = items.isEmpty ? 0.5 : max(0.04, min(0.96, Double(photos) / Double(total)))
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("Library").scaledFont(15, weight: .semibold)
-                Spacer()
-                Text("\(items.count) items").scaledFont(15, weight: .semibold).foregroundStyle(Palette.lime)
-            }
+        let videoCount = items.filter(\.isVideo).count
+        let photos = bytes.map { Double($0.photos) } ?? Double(items.count - videoCount)
+        let videos = bytes.map { Double($0.videos) } ?? Double(videoCount)
+        let share = photos + videos > 0 ? min(max(photos / (photos + videos), 0.04), 0.96) : 0.5
+        HStack(spacing: 10) {
             GeometryReader { geo in
                 HStack(spacing: 2) {
-                    Capsule().fill(Palette.lime).frame(width: geo.size.width * photoShare)
-                    Capsule().fill(Palette.videoBlue)
+                    Palette.lime.frame(width: max(0, (geo.size.width - 2) * share))
+                    Palette.statsVideo
                 }
             }
-            .frame(height: 8)
-            HStack(spacing: 16) {
-                legend(color: Palette.lime, text: "Photos (\(photos))")
-                legend(color: Palette.videoBlue, text: "Videos (\(videos))")
-            }
+            .frame(height: 6)
+            .clipShape(Capsule())
+            legend("Photos", bytes.map { Formatting.storageSize($0.photos) } ?? (items.count - videoCount).formatted(), Palette.lime)
+            legend("Videos", bytes.map { Formatting.storageSize($0.videos) } ?? videoCount.formatted(), Palette.statsVideo)
         }
-        .padding(16)
-        .background(Palette.panel, in: RoundedRectangle(cornerRadius: 19))
+        .padding(.horizontal, 12)
+        .frame(minHeight: 40)
+        .background(Palette.panel, in: RoundedRectangle(cornerRadius: 14))
+        // Reading sizes takes a while in a large library, so it waits until You is open.
+        .task(id: router.selectedTab == .you ? library.revision : -1) {
+            guard router.selectedTab == .you else { return }
+            await library.sizes.load(library.allItems)
+            guard !Task.isCancelled else { return }
+            var sum: (photos: Int64, videos: Int64) = (0, 0)
+            for item in items {
+                let size = library.sizes.bytes(of: item) ?? 0
+                if item.isVideo { sum.videos += size } else { sum.photos += size }
+            }
+            bytes = sum
+        }
     }
 
-    private func legend(color: Color, text: String) -> some View {
-        HStack(spacing: 6) {
+    private func legend(_ name: String, _ value: String, _ color: Color) -> some View {
+        HStack(spacing: 5) {
             Circle().fill(color).frame(width: 8, height: 8)
-            Text(text).scaledFont(12).foregroundStyle(Palette.muted)
+            Text(name).foregroundStyle(Palette.muted)
+            Text(value).fontWeight(.semibold).foregroundStyle(Palette.softWhite)
         }
-    }
-}
-
-/// Trash card with a Restore button. Android `TrashCollectionGrid` card.
-private struct TrashCard: View {
-    let item: MediaItem
-    let onOpen: () -> Void
-
-    @Environment(PhotoLibrary.self) private var library
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Button(action: onOpen) {
-                Color.clear.frame(height: 140)
-                    .overlay { AssetImage(asset: item.asset, pointSize: CGSize(width: 180, height: 140)) }
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
-                    .overlay(alignment: .topLeading) {
-                        if item.isVideo {
-                            Text("Video")
-                                .scaledFont(10, weight: .semibold)
-                                .padding(.horizontal, 7)
-                                .padding(.vertical, 3)
-                                .background(Color.black.opacity(0.6), in: Capsule())
-                                .padding(6)
-                        }
-                    }
-            }
-            .buttonStyle(.plain)
-            Text(library.displayName(of: item))
-                .scaledFont(12, weight: .medium)
-                .lineLimit(1)
-                .task(id: item.id) { await library.loadNames(for: [item]) }
-            Button {
-                withAnimation { library.restore([item]) }
-                Haptics.tick()
-            } label: {
-                Text("Restore")
-                    .scaledFont(13, weight: .semibold)
-                    .foregroundStyle(Palette.ink)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 36)
-                    .background(Palette.lime, in: RoundedRectangle(cornerRadius: 12))
-            }
-            .buttonStyle(.plain)
-        }
-        .padding(8)
-        .background(Palette.panel, in: RoundedRectangle(cornerRadius: 16))
-    }
-}
-
-/// Tapping a trash card: preview with Restore / Close (centered, not behind the tab bar).
-private struct TrashPreviewSheet: View {
-    let item: MediaItem
-
-    @Environment(PhotoLibrary.self) private var library
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text(library.displayName(of: item))
-                .scaledFont(17, weight: .semibold)
-                .lineLimit(1)
-                .task(id: item.id) { await library.loadNames(for: [item]) }
-            Color.black
-                .frame(height: 260)
-                .overlay { AssetImage(asset: item.asset, contentMode: .fit, pointSize: CGSize(width: 360, height: 260)) }
-                .clipShape(RoundedRectangle(cornerRadius: 14))
-            Text("This item is in MyRoll Trash. It is still on your iPhone until you delete it.")
-                .scaledFont(13)
-                .foregroundStyle(Palette.muted)
-            HStack {
-                Button("Close") { dismiss() }.foregroundStyle(Palette.muted)
-                Spacer()
-                Button("Restore to gallery") {
-                    library.restore([item])
-                    dismiss()
-                }
-                .scaledFont(15, weight: .semibold)
-                .foregroundStyle(Palette.lime)
-            }
-        }
-        .padding(20)
-        .presentationDetents([.medium])
-        .presentationBackground(Palette.panel)
-    }
-}
-
-/// "Choose profile photo". Android `AvatarPickerDialog`.
-private struct AvatarPickerSheet: View {
-    @Environment(PhotoLibrary.self) private var library
-    @Environment(MetadataStore.self) private var metadata
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        let photos = Array(library.items.filter { !$0.isVideo }.prefix(60))
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Choose profile photo").scaledFont(20, weight: .semibold)
-            Text("Select any photo from your gallery").scaledFont(13).foregroundStyle(Palette.muted)
-            ScrollView {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 6) {
-                    ForEach(photos) { item in
-                        Button {
-                            metadata.setAvatar(item.id)
-                            dismiss()
-                        } label: {
-                            MediaThumbnail(item: item, cornerRadius: 10)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
-            HStack {
-                if metadata.avatarID != nil {
-                    Button("Remove photo") {
-                        metadata.setAvatar(nil)
-                        dismiss()
-                    }
-                    .foregroundStyle(Palette.error)
-                }
-                Spacer()
-                Button("Cancel") { dismiss() }.foregroundStyle(Palette.muted)
-            }
-        }
-        .padding(20)
-        .presentationDetents([.medium, .large])
-        .presentationBackground(Palette.panel)
+        .scaledFont(12)
+        .lineLimit(1)
+        .fixedSize()
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -342,7 +325,7 @@ struct SettingsView: View {
                     .scaledFont(13)
                     .foregroundStyle(Palette.muted)
                     .padding(.bottom, 6)
-                SettingsRow(icon: "photo.on.rectangle", title: "Photo access", detail: accessLabel) {
+                SettingsRow(icon: "photo.on.rectangle", title: "Photo access", subtitle: accessLabel) {
                     if library.access == .limited {
                         library.presentLimitedPicker()
                     } else {
@@ -350,16 +333,16 @@ struct SettingsView: View {
                     }
                 }
                 if library.access == .limited {
-                    SettingsRow(icon: "photo.stack", title: "Give access to all photos", detail: "Opens Settings") {
+                    SettingsRow(icon: "photo.stack", title: "Give access to all photos", subtitle: "Opens Settings") {
                         UIApplication.shared.openAppSettings()
                     }
                 }
-                SettingsRow(icon: "sparkles", title: "Show the quick guide again", detail: nil) {
+                SettingsRow(icon: "sparkles", title: "Show the quick guide again", subtitle: "See how sorting works") {
                     hasSeenOnboarding = false
                 }
-                NavigationLink(value: YouRoute.privacy) { SettingsRowLabel(icon: "lock.shield", title: "Privacy & Safety", detail: nil) }
-                NavigationLink(value: YouRoute.help) { SettingsRowLabel(icon: "questionmark.circle", title: "Help", detail: nil) }
-                NavigationLink(value: YouRoute.guidelines) { SettingsRowLabel(icon: "hand.draw", title: "Guidelines", detail: nil) }
+                NavigationLink(value: YouRoute.privacy) { SettingsRowLabel(icon: "lock.shield", title: "Privacy & Safety", subtitle: "Read the MyRoll privacy policy") }
+                NavigationLink(value: YouRoute.help) { SettingsRowLabel(icon: "questionmark.circle", title: "Help", subtitle: "Contact us and follow MyRoll") }
+                NavigationLink(value: YouRoute.guidelines) { SettingsRowLabel(icon: "hand.draw", title: "Guidelines", subtitle: "Learn the gestures and media actions") }
             }
             .padding(16)
         }
@@ -372,11 +355,11 @@ struct SettingsView: View {
 private struct SettingsRow: View {
     let icon: String
     let title: String
-    let detail: String?
+    let subtitle: String
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) { SettingsRowLabel(icon: icon, title: title, detail: detail) }
+        Button(action: action) { SettingsRowLabel(icon: icon, title: title, subtitle: subtitle) }
             .buttonStyle(.plain)
     }
 }
@@ -384,14 +367,16 @@ private struct SettingsRow: View {
 private struct SettingsRowLabel: View {
     let icon: String
     let title: String
-    let detail: String?
+    let subtitle: String
 
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: icon).foregroundStyle(Palette.lime).frame(width: 24)
-            Text(title).foregroundStyle(Palette.softWhite)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).scaledFont(14, weight: .semibold).foregroundStyle(Palette.softWhite)
+                Text(subtitle).scaledFont(11).foregroundStyle(Palette.muted)
+            }
             Spacer()
-            if let detail { Text(detail).scaledFont(13).foregroundStyle(Palette.muted) }
             Image(systemName: "chevron.right").scaledFont(12).foregroundStyle(Palette.muted)
         }
         .scaledFont(15)
@@ -414,19 +399,19 @@ struct HelpView: View {
     private let links = [
         SocialLink(title: "Instagram", detail: "@myroll.app", url: "https://www.instagram.com/myroll.app"),
         SocialLink(title: "X", detail: "@myrollapp", url: "https://x.com/myrollapp"),
-        SocialLink(title: "LinkedIn", detail: "Myroll", url: "https://www.linkedin.com/company/myroll/"),
+        SocialLink(title: "LinkedIn", detail: "MyRoll", url: "https://www.linkedin.com/company/myroll/"),
     ]
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 SectionLabel(text: "Contact us")
-                SettingsRow(icon: "envelope", title: "Email", detail: "divyajawalkarpc@gmail.com") {
+                SettingsRow(icon: "envelope", title: "Email MyRoll support", subtitle: "divyajawalkarpc@gmail.com") {
                     if let url = URL(string: "mailto:divyajawalkarpc@gmail.com") { openURL(url) }
                 }
                 SectionLabel(text: "Follow MyRoll").padding(.top, 10)
                 ForEach(links) { link in
-                    SettingsRow(icon: "link", title: link.title, detail: link.detail) {
+                    SettingsRow(icon: "link", title: link.title, subtitle: link.detail) {
                         if let url = URL(string: link.url) { openURL(url) }
                     }
                 }
