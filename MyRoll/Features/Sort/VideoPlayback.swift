@@ -26,7 +26,7 @@ final class VideoPlayback {
 
     @ObservationIgnored private var request = UUID()
     @ObservationIgnored private var timeObserver: Any?
-    @ObservationIgnored private var watchers: [Task<Void, Never>] = []
+    @ObservationIgnored private var watchers: [AnyCancellable] = []
     @ObservationIgnored private var resumesAfterScrub = false
     @ObservationIgnored private var resumesWhenActive = false
     @ObservationIgnored private var holdEnded = Date.distantPast
@@ -81,11 +81,14 @@ final class VideoPlayback {
             MainActor.assumeIsolated {
                 guard let self, !self.isScrubbing else { return }
                 self.position = time.seconds
+                // It moves, so it has loaded.
+                if self.isLoading, time.seconds > 0 { self.isLoading = false }
             }
         }
         watchers = [
-            Task { [weak self] in
-                for await status in item.publisher(for: \.status).values {
+            // Not `for await`: it takes one value at a time and can miss a quick change to ready or failed.
+            item.publisher(for: \.status).receive(on: DispatchQueue.main).sink { [weak self] status in
+                MainActor.assumeIsolated {
                     switch status {
                     case .readyToPlay: self?.isLoading = false
                     case .failed: self?.fail()
@@ -93,11 +96,10 @@ final class VideoPlayback {
                     }
                 }
             },
-            Task { [weak self] in
-                for await _ in NotificationCenter.default.notifications(named: .AVPlayerItemDidPlayToEndTime, object: item) {
-                    self?.stop()
-                }
-            },
+            NotificationCenter.default.publisher(for: .AVPlayerItemDidPlayToEndTime, object: item)
+                .receive(on: DispatchQueue.main).sink { [weak self] _ in
+                    MainActor.assumeIsolated { self?.stop() }
+                },
         ]
         self.player = player
         setPlaying(true)

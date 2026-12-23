@@ -71,6 +71,7 @@ final class SortUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["video-position"].firstMatch.waitForExistence(timeout: 15))
         // The sample video lasts 3 seconds, so this may already show the end. The picture tells.
         media.tap()
+        XCTAssertTrue(app.activityIndicators.firstMatch.waitForNonExistence(timeout: 5), "The spinner should leave once the video plays")
         picture("sort-video")
     }
 

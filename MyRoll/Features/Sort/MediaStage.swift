@@ -387,6 +387,7 @@ struct MediaStage<Header: View>: View {
                 .frame(width: 50, height: 50)
                 .background(Palette.moveButton, in: Circle())
             Text("Move").scaledFont(10, weight: .medium)
+                .shadow(color: .black.opacity(0.9), radius: 2, y: 1)
         }
         .shadow(color: .black.opacity(0.35), radius: 4)
         .contentShape(Rectangle())

@@ -18,6 +18,8 @@ struct RailButton: View {
                     .frame(width: size, height: size)
                     .background(background, in: Circle())
                 Text(title).scaledFont(10, weight: .medium).foregroundStyle(Palette.softWhite)
+                    // Readable on a bright photo too.
+                    .shadow(color: .black.opacity(0.9), radius: 2, y: 1)
             }
             .shadow(color: .black.opacity(0.35), radius: 4)
         }
