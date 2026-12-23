@@ -344,7 +344,7 @@ The app uses sample photos in onboarding, the photo access screen and the Pro pa
 | Swipe right to undo | Same gesture | Same | ✅ | Ignores both edges, like Android. Also a button under Share |
 | Session recap, action stamps | SwiftUI | Same | ✗ | |
 | All, Photos, Videos; Newest, Oldest | Same | Same | ✅ | |
-| Largest, Smallest | Cached file sizes | Adapted | ✗ | Sizes are read once in the background, because reading them live is slow. iOS 27 has a public size value (`dataSize`), which can be unknown. On older versions use only public methods, never a hidden key (rule 2.5.1). This must be proven early |
+| Largest, Smallest | Cached file sizes | Adapted | ✅ | Read in the background the first time one of these orders is chosen, then remembered. iOS 27 has a public size value (`dataSize`). Older versions measure the file with public methods, which is slower. Items without a known size, such as those only in iCloud, come last |
 | Shuffle | Same maths | Same | ✅ | |
 | Favorite | Photos app favorite | Same | ✅ | Also shows in Apple Photos |
 | Move to album | Add to the album | Adapted | ✅ | A photo stays in the main library and can be in several albums. The next photo shows at once |

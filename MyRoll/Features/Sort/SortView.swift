@@ -17,6 +17,8 @@ struct SortView: View {
     @State private var albumContents: AlbumContents?
     @State private var currentID: String?
     @State private var immersive = false
+    /// Show the first item once the list is ready.
+    @State private var startsAtTop = false
     /// Brought back by undo, but not in the list yet: albums are read again in the background.
     @State private var returningID: String?
 
@@ -30,7 +32,9 @@ struct SortView: View {
     }
 
     private func list(scope: SortScope, filter: MediaFilter, order: MediaSortOrder, seed: Int) -> [MediaItem] {
-        cache.items(for: "\(library.revision)|\(scope)|\(filter)|\(order)|\(seed)|\(albumContents?.version.uuidString ?? "")") {
+        if order.usesSizes && !library.sizes.isReady { return [] }
+        let sizes = order.usesSizes ? library.sizes.version : 0
+        return cache.items(for: "\(library.revision)|\(scope)|\(filter)|\(order)|\(seed)|\(sizes)|\(albumContents?.version.uuidString ?? "")") {
             let base: [MediaItem]
             switch scope {
             case .all: base = library.items
@@ -42,7 +46,7 @@ struct SortView: View {
             case .favorites: base = library.favorites
             case .oldScreenshots: base = library.oldScreenshots()
             }
-            return order.apply(filter.apply(base), shuffleSeed: seed)
+            return order.apply(filter.apply(base), shuffleSeed: seed) { library.sizes.bytes(of: $0) }
         }
     }
 
@@ -58,6 +62,7 @@ struct SortView: View {
                         title: "Sort",
                         items: items,
                         sourceAlbum: scopeAlbum,
+                        grouped: order.isByDate,
                         onOpen: { item in
                             currentID = item.id
                             withAnimation(.easeInOut(duration: 0.2)) { gridMode = false }
@@ -92,6 +97,9 @@ struct SortView: View {
             let loaded = await library.loadItems(in: album)
             if !Task.isCancelled { albumContents = AlbumContents(albumID: album.id, items: loaded) }
         }
+        .task(id: "\(order.usesSizes)|\(library.revision)") {
+            if order.usesSizes { await library.sizes.load(library.allItems) }
+        }
         .onChange(of: currentID) {
             if let currentID { lastSortedID = currentID }
         }
@@ -102,6 +110,12 @@ struct SortView: View {
 
     private var emptyState: EmptyState {
         if library.items.isEmpty { return .noMedia(in: library) }
+        if order.usesSizes && !library.sizes.isReady {
+            let sizes = library.sizes
+            return EmptyState(icon: "arrow.up.arrow.down", title: "Reading file sizes…",
+                              message: sizes.totalCount == 0 ? "This is only slow the first time."
+                                : "\(sizes.readCount.formatted()) of \(sizes.totalCount.formatted()). This is only slow the first time.")
+        }
         let showAll = { startOver(scope: .all, filter: .all, order: order) }
         switch router.sortScope {
         case .favorites:
@@ -142,6 +156,11 @@ struct SortView: View {
             currentID = id
             return
         }
+        if startsAtTop {
+            startsAtTop = items.isEmpty
+            currentID = items.first?.id
+            return
+        }
         if let currentID, items.contains(where: { $0.id == currentID }) { return }
         currentID = items.first { $0.id == lastSortedID }?.id ?? items.first?.id
     }
@@ -149,12 +168,14 @@ struct SortView: View {
     private func handleRequest() {
         guard let request = router.sortRequest else { return }
         router.sortRequest = nil
+        if case .shortcut = request { gridMode = false }
         switch request {
         case .resume:
             gridMode = false
             currentID = nil
             ensureCurrent(list(scope: router.sortScope, filter: filter, order: order, seed: shuffleSeed))
         case .shuffle:
+            gridMode = false
             startOver(scope: router.sortScope, filter: filter, order: .shuffle)
         case .shortcut(.shuffle):
             startOver(scope: .all, filter: .all, order: .shuffle)
@@ -181,8 +202,8 @@ struct SortView: View {
         filterRaw = filter.rawValue
         orderRaw = order.rawValue
         shuffleSeed = seed
-        gridMode = false
         currentID = first
+        startsAtTop = first == nil
     }
 
     // MARK: Header
@@ -217,11 +238,7 @@ struct SortView: View {
                 Menu {
                     ForEach(MediaSortOrder.allCases) { option in
                         Button {
-                            if option == .shuffle {
-                                startOver(scope: router.sortScope, filter: filter, order: .shuffle)
-                            } else {
-                                orderRaw = option.rawValue
-                            }
+                            startOver(scope: router.sortScope, filter: filter, order: option)
                         } label: {
                             if option == order { Label(option.rawValue, systemImage: "arrow.up.arrow.down") } else { Text(option.rawValue) }
                         }

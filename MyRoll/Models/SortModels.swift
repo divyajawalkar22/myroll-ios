@@ -80,6 +80,20 @@ enum Shuffle {
     static func newSeed() -> Int { Int.random(in: 1...Int.max) }
 }
 
+/// Orders items by file size. Equal sizes keep their order, and items without a known size come last either way.
+enum SizeOrder {
+    static func apply<Item>(_ items: [Item], largestFirst: Bool, size: (Item) -> Int64?) -> [Item] {
+        let sized = items.enumerated().map { (place: $0.offset, size: size($0.element), item: $0.element) }
+        return sized.sorted { first, second in
+            guard first.size != second.size else { return first.place < second.place }
+            guard let a = first.size else { return false }
+            guard let b = second.size else { return true }
+            return largestFirst ? a > b : a < b
+        }
+        .map(\.item)
+    }
+}
+
 /// Decides when the tab bar steps aside: away while scrolling down, back when scrolling up or at the top.
 struct TabBarScrollTracker {
     private static let travel: CGFloat = 24

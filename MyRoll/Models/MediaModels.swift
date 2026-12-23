@@ -53,23 +53,31 @@ enum MediaFilter: String, CaseIterable, Identifiable {
 }
 
 enum MediaSortOrder: String, CaseIterable, Identifiable {
-    case newest = "Newest first", oldest = "Oldest first", shuffle = "Shuffle"
+    case newest = "Newest first", oldest = "Oldest first", largest = "Largest first", smallest = "Smallest first"
+    case shuffle = "Shuffle"
     var id: String { rawValue }
 
     var shortLabel: String {
         switch self {
         case .newest: return "Newest"
         case .oldest: return "Oldest"
+        case .largest: return "Largest"
+        case .smallest: return "Smallest"
         case .shuffle: return "Shuffle"
         }
     }
 
+    var usesSizes: Bool { self == .largest || self == .smallest }
+    var isByDate: Bool { self == .newest || self == .oldest }
+
     /// `items` must already be newest first (PhotoLibrary always fetches in that order),
     /// so this avoids re-sorting large libraries on every screen update.
-    func apply(_ items: [MediaItem], shuffleSeed: Int = 0) -> [MediaItem] {
+    func apply(_ items: [MediaItem], shuffleSeed: Int = 0, size: (MediaItem) -> Int64? = { _ in nil }) -> [MediaItem] {
         switch self {
         case .newest: return items
         case .oldest: return items.reversed()
+        case .largest: return SizeOrder.apply(items, largestFirst: true, size: size)
+        case .smallest: return SizeOrder.apply(items, largestFirst: false, size: size)
         case .shuffle: return Shuffle.apply(items, seed: shuffleSeed, id: \.id)
         }
     }

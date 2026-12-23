@@ -81,3 +81,16 @@ final class UndoHistoryTests: XCTestCase {
         XCTAssertEqual(history.changes.count, 8)
     }
 }
+
+final class SizeOrderTests: XCTestCase {
+    private let sizes: [String: Int64] = ["small": 10, "big": 900, "same-a": 50, "same-b": 50]
+
+    private func ordered(largestFirst: Bool) -> [String] {
+        SizeOrder.apply(["cloud", "same-a", "small", "big", "same-b"], largestFirst: largestFirst) { sizes[$0] }
+    }
+
+    func testOrdersBySizeAndKeepsUnknownSizesLast() {
+        XCTAssertEqual(ordered(largestFirst: true), ["big", "same-a", "same-b", "small", "cloud"])
+        XCTAssertEqual(ordered(largestFirst: false), ["small", "same-a", "same-b", "big", "cloud"])
+    }
+}

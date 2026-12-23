@@ -39,6 +39,7 @@ final class PhotoLibrary {
     private(set) var trash = TrashLedger()
     private(set) var recentAlbumIDs: [String] = []
 
+    let sizes = FileSizes()
     let imageManager = PHCachingImageManager()
     @ObservationIgnored private var observer: LibraryObserver?
     @ObservationIgnored private var reloadTask: Task<Void, Never>?
@@ -385,9 +386,7 @@ final class PhotoLibrary {
     func exportForSharing(_ item: MediaItem) async throws -> URL {
         let asset = item.asset
         let resources = await PhotoReader.read { PHAssetResource.assetResources(for: asset) }
-        let preferred: [PHAssetResourceType] = [.fullSizePhoto, .fullSizeVideo, .photo, .video]
-        guard let resource = preferred.lazy.compactMap({ type in resources.first { $0.type == type } }).first
-                ?? resources.first else {
+        guard let resource = PhotoReader.mainResource(in: resources) else {
             throw LibraryError.noFile
         }
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)

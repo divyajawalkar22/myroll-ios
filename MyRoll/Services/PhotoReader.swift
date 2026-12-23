@@ -20,6 +20,22 @@ enum PhotoReader {
         return PHAssetResource.assetResources(for: asset).first?.originalFilename ?? ""
     }
 
+    /// The file people see as the photo or video: the edited version if there is one.
+    static func mainResource(in resources: [PHAssetResource]) -> PHAssetResource? {
+        let preferred: [PHAssetResourceType] = [.fullSizePhoto, .fullSizeVideo, .photo, .video]
+        return preferred.lazy.compactMap { type in resources.first { $0.type == type } }.first ?? resources.first
+    }
+
+    /// Size in bytes, with the moving part of a Live Photo. Nil when iOS doesn't know it.
+    @available(iOS 27, *)
+    static func fileSize(of asset: PHAsset) -> Int64? {
+        dispatchPrecondition(condition: .notOnQueue(.main))
+        let resources = PHAssetResource.assetResources(for: asset)
+        guard let size = mainResource(in: resources)?.dataSize else { return nil }
+        let motion = resources.first { $0.type == .fullSizePairedVideo } ?? resources.first { $0.type == .pairedVideo }
+        return Int64(size) + Int64(motion?.dataSize ?? 0)
+    }
+
     /// Name of the first user album containing the item. Empty when it is in none.
     static func albumName(of asset: PHAsset) -> String {
         dispatchPrecondition(condition: .notOnQueue(.main))
