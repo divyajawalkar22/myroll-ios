@@ -378,26 +378,26 @@ The app uses sample photos in onboarding, the photo access screen and the Pro pa
 | Albums from folders | Apple Photos albums | Adapted | ✅ | |
 | Create album | PhotoKit | Same | ✅ | |
 | Grid, list, reorder, cover | Stored in MyRoll | Same | ✅ | Order and cover do not change in Apple Photos |
-| New Albums design and Photos view | SwiftUI | Same | ✗ | |
+| New Albums design and Photos view | SwiftUI | Same | ✅ | iCloud Shared Albums and iOS's own albums follow below. The Locked tile comes with step 9 |
 | "MyRoll Camera" folder | "MyRoll Camera" album | Adapted | ✗ | |
 | (none) | iCloud Shared Albums, view only | iOS only | ✅ | Keep |
-| Tags: add, remove, pin, suggest | Same rules | Same | ✅ | Add the limit of 4 |
-| Tags: rename, merge, delete everywhere | Same rules | Same | ✗ | |
+| Tags: add, remove, pin, suggest | Same rules | Same | ✅ | At most 4 on a photo |
+| Tags: rename, merge, delete everywhere | Same rules | Same | ✅ | Hold a tag in the tag sheet |
 
 ### Home, search and profile
 
 | Android feature | iOS equivalent | Status | iOS today | Notes |
 |---|---|---|---|---|
-| New Home and circles | SwiftUI | Same | ◐ | |
-| Activity card, 104 weeks | Swift Charts or SwiftUI | Same | ◐ | |
-| Memories | PhotoKit dates | Same | ◐ | |
-| Clean up: copies, similar, blurry, large | CryptoKit, Accelerate | Same | ✗ | Photos stored only in iCloud are skipped and counted, not downloaded silently |
-| Old screenshots | PhotoKit screenshots | Same | ✗ | iOS marks screenshots reliably |
+| New Home and circles | SwiftUI | Same | ✅ | The camera button (step 11) and the Get Pro card (step 8) appear with those features. "Recently added" goes by the date taken |
+| Activity card, 104 weeks | SwiftUI | Same | ✅ | |
+| Memories | PhotoKit dates | Same | ✅ | |
+| Clean up: copies, similar, blurry, large | CryptoKit | Same | ✅ | Checks the newest 300, like Android. Photos stored only in iCloud are skipped and counted, not downloaded silently |
+| Old screenshots | PhotoKit screenshots | Same | ✅ | iOS marks screenshots reliably |
 | Search by name, album, tag | Same | Same | ✅ | |
-| Tag chips, calendar | SwiftUI | Same | ◐ | |
-| Year rail | SwiftUI | Same | ✅ | Queued change: move it further left |
+| Tag chips, calendar | SwiftUI | Same | ✅ | |
+| Year rail | SwiftUI | Same | ✅ | On the right edge, like the new Android design |
 | Profile, avatar | Photo picker | Same | ✅ | |
-| Storage bar in bytes | Cached file sizes | Adapted | ◐ | Shows counts until sizes are ready |
+| Storage bar in bytes | Cached file sizes | Adapted | ✅ | Shows counts until sizes are ready |
 | Settings, Help, Guidelines | SwiftUI | Same | ◐ | New text, privacy policy link |
 
 ### Editor and camera
