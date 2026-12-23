@@ -240,6 +240,8 @@ struct MediaLibraryScreen: View {
     var sourceAlbum: MediaAlbum? = nil
     var isTrash = false
     var grouped = true
+    /// A big title that shrinks into the bar while scrolling, for albums.
+    var largeTitle = false
     /// Overrides opening the full-screen viewer (the Sort grid switches to its own sorter instead).
     var onOpen: ((MediaItem) -> Void)? = nil
     /// Shown when there is nothing to list.
@@ -306,7 +308,7 @@ struct MediaLibraryScreen: View {
         .scrollIndicators(.hidden)
         .background(Palette.ink)
         .navigationTitle(selection.isEmpty ? title : "\(selection.count) selected")
-        .navigationBarTitleDisplayMode(.inline)
+        .navigationBarTitleDisplayMode(largeTitle && selection.isEmpty ? .large : .inline)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !selection.isEmpty {
                 SelectionActionBar(
@@ -434,19 +436,22 @@ struct EmptyState: View {
     var action: (() -> Void)? = nil
 
     var body: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 4) {
             Image(systemName: icon)
                 .scaledFont(28)
                 .foregroundStyle(Palette.lime)
-                .frame(width: 66, height: 66)
-                .background(Palette.panelRaised, in: Circle())
-            Text(title).scaledFont(20, weight: .semibold)
+                .padding(.bottom, 6)
+            Text(title).scaledFont(17, weight: .medium)
             Text(message)
                 .scaledFont(13)
                 .foregroundStyle(Palette.muted)
                 .multilineTextAlignment(.center)
             if let actionTitle, let action {
-                Button(actionTitle, action: action).foregroundStyle(Palette.lime)
+                Button(actionTitle, action: action)
+                    .scaledFont(15, weight: .semibold)
+                    .foregroundStyle(Palette.lime)
+                    .frame(minHeight: 44)
+                    .padding(.top, 4)
             }
         }
         .padding(.horizontal, 30)

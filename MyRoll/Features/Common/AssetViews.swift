@@ -151,19 +151,11 @@ struct MediaThumbnail: View {
     }
 }
 
-/// Album cover with the user's chosen cover (if any) and a fallback icon.
+/// Album cover in a rounded square, or `height` tall.
 struct AlbumCover: View {
     let album: MediaAlbum
     var cornerRadius: CGFloat = 19
     var height: CGFloat? = nil
-
-    @Environment(PhotoLibrary.self) private var library
-    @Environment(MetadataStore.self) private var metadata
-
-    private var coverAsset: PHAsset? {
-        if let id = metadata.coverID(for: album.id), let item = library.itemsByID[id] { return item.asset }
-        return album.cover
-    }
 
     var body: some View {
         Group {
@@ -173,25 +165,47 @@ struct AlbumCover: View {
                 Color.clear.aspectRatio(1, contentMode: .fit)
             }
         }
-        .overlay {
-            if let coverAsset {
-                AssetImage(asset: coverAsset, pointSize: CGSize(width: 240, height: 240))
-            } else {
-                ZStack {
-                    Palette.panelRaised
-                    Image(systemName: album.isShared ? "person.2.fill" : "play.rectangle.on.rectangle")
-                        .font(.title2)
-                        .foregroundStyle(Palette.lime)
-                }
+        .overlay { AlbumCoverImage(album: album) }
+        .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
+    }
+}
+
+/// The cover the user chose, the newest photo, or a symbol. Fills the space it gets.
+struct AlbumCoverImage: View {
+    let album: MediaAlbum
+
+    @Environment(PhotoLibrary.self) private var library
+    @Environment(MetadataStore.self) private var metadata
+
+    private var asset: PHAsset? {
+        if let id = metadata.coverID(for: album.id), let item = library.itemsByID[id] { return item.asset }
+        return album.cover
+    }
+
+    var body: some View {
+        if let asset {
+            AssetImage(asset: asset, pointSize: CGSize(width: 240, height: 240))
+        } else {
+            ZStack {
+                Palette.panelRaised
+                Image(systemName: album.isShared ? "person.2.fill" : "play.rectangle.on.rectangle")
+                    .font(.title2)
+                    .foregroundStyle(Palette.lime)
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
     }
 }
 
 /// The user's photo, or the first letter of their name. Used on You and in the tab bar.
 struct ProfileAvatar: View {
+    /// Changes that are not saved yet, on Edit profile.
+    struct Draft: Equatable {
+        var name: String
+        var photoID: String?
+    }
+
     let size: CGFloat
+    var draft: Draft? = nil
     @Environment(PhotoLibrary.self) private var library
     @Environment(MetadataStore.self) private var metadata
     @AppStorage("profileName") private var profileName = ""
@@ -199,19 +213,16 @@ struct ProfileAvatar: View {
     var body: some View {
         ZStack {
             Palette.panelRaised
-            if let id = metadata.avatarID, let item = library.itemsByID[id] {
+            if let id = draft.map(\.photoID) ?? metadata.avatarID, let item = library.itemsByID[id] {
                 AssetImage(asset: item.asset, pointSize: CGSize(width: size, height: size))
-            } else if let letter = profileName.first {
-                Text(String(letter).uppercased())
-                    .font(.system(size: size * 0.42, weight: .bold))
-                    .foregroundStyle(Palette.lime)
             } else {
-                Image(systemName: "person.fill")
-                    .font(.system(size: size * 0.44))
+                Text(String((draft?.name ?? profileName).trimmingCharacters(in: .whitespaces).first ?? "Y").uppercased())
+                    .font(.system(size: size * 0.36, weight: .bold))
                     .foregroundStyle(Palette.softWhite)
             }
         }
         .frame(width: size, height: size)
         .clipShape(Circle())
+        .overlay { Circle().strokeBorder(Palette.softWhite.opacity(0.12), lineWidth: 1) }
     }
 }

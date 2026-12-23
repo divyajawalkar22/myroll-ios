@@ -25,6 +25,8 @@ struct MediaAlbum: Identifiable, Hashable {
     let collection: PHAssetCollection
     let count: Int
     let cover: PHAsset?
+    /// The newest few items, for the stack of photos on Albums.
+    var recent: [PHAsset] = []
 
     var id: String { collection.localIdentifier }
     var title: String { collection.localizedTitle ?? "Untitled" }

@@ -452,7 +452,8 @@ private struct LibrarySnapshot: @unchecked Sendable {
         var albums: [MediaAlbum] = []
         collections.enumerateObjects { collection, _, _ in
             let assets = PHAsset.fetchAssets(in: collection, options: mediaOptions())
-            albums.append(MediaAlbum(collection: collection, count: assets.count, cover: assets.firstObject))
+            let recent = (0..<min(3, assets.count)).map { assets.object(at: $0) }
+            albums.append(MediaAlbum(collection: collection, count: assets.count, cover: recent.first, recent: recent))
         }
         return albums
     }
