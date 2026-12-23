@@ -391,7 +391,9 @@ private struct StoryCircle: View {
                     .scaledFont(11)
                     .foregroundStyle(hasNews || style != .plain ? Palette.softWhite : Palette.muted)
                     .lineLimit(1)
-                    .fixedSize()
+                    // Large text shrinks to fit under its circle.
+                    .minimumScaleFactor(0.6)
+                    .frame(width: 70)
             }
             .frame(width: 64)
         }

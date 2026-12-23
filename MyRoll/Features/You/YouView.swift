@@ -267,6 +267,7 @@ private struct StorageBar: View {
                     Palette.statsVideo
                 }
             }
+            .frame(minWidth: 60)
             .frame(height: 6)
             .clipShape(Capsule())
             legend("Photos", bytes.map { Formatting.storageSize($0.photos) } ?? (items.count - videoCount).formatted(), Palette.lime)
@@ -297,7 +298,9 @@ private struct StorageBar: View {
         }
         .scaledFont(12)
         .lineLimit(1)
-        .fixedSize()
+        .minimumScaleFactor(0.6)
+        // Takes the space it needs before the bar does.
+        .layoutPriority(1)
         .accessibilityElement(children: .combine)
     }
 }

@@ -69,4 +69,54 @@ final class ScreensUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Change photo"].waitForExistence(timeout: 10))
         picture("edit-profile")
     }
+
+    /// Creates an album, moves three photos into it from Sort, and looks at it on Albums and Home.
+    func testAnAlbumFillsUpFromSort() {
+        open("albums")
+        app.buttons["Create album"].tap()
+        let name = app.alerts.textFields.firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 10))
+        name.tap()
+        name.typeText("Trips")
+        app.alerts.buttons["Create"].tap()
+        let album = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Trips'")).firstMatch
+        XCTAssertTrue(album.waitForExistence(timeout: 15), "The new album should show up")
+
+        app.terminate()
+        app.launchArguments = ["-screenshotOnboardingSeen", "YES", "-screenshotTab", "sort", "-sortFilter", "Photos",
+                               "-sortOrder", "Oldest first", "-lastSortedID", ""]
+        app.launch()
+        for _ in 1...3 {
+            let move = app.buttons["Move"].firstMatch
+            XCTAssertTrue(move.waitForExistence(timeout: 30))
+            move.tap()
+            XCTAssertTrue(app.staticTexts["Move to album"].waitForExistence(timeout: 10))
+            sleep(1)
+            album.tap()
+            XCTAssertTrue(app.staticTexts["Move to album"].waitForNonExistence(timeout: 10))
+            sleep(2)
+        }
+
+        app.buttons["tab-albums"].tap()
+        let full = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Trips' AND label CONTAINS '3 items'")).firstMatch
+        XCTAssertTrue(full.waitForExistence(timeout: 15), "The album should hold the three photos")
+        picture("albums-stack")
+        full.tap()
+        XCTAssertTrue(app.buttons["Sort this album"].waitForExistence(timeout: 10))
+        picture("album-open")
+    }
+
+    func testTagsAreAddedAndFound() {
+        open("sort")
+        let tag = app.buttons["Tag"].firstMatch
+        XCTAssertTrue(tag.waitForExistence(timeout: 30))
+        tag.tap()
+        let field = app.textFields["New tag"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText("Beach")
+        app.buttons["Add tag"].tap()
+        XCTAssertTrue(app.buttons["Remove Beach"].waitForExistence(timeout: 10))
+        picture("tags")
+    }
 }
