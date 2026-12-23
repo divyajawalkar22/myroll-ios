@@ -182,8 +182,6 @@ Locked files and their backup rule are in section 5.
 | Hold Move | 3 recent albums and All | `A/feature/sort/viewer/MediaStage.kt` |
 | Recap | 5 or more cleared, or 30 or more seen with at least 2 cleared | `A/feature/sort/SortViewModel.kt` |
 
-The iOS app currently trashes at 36%, zooms to 4× and has no swipe-right undo.
-
 **Undoing a move:** record which albums the item was in before the move, and undo only what the move changed. The iOS app has a bug here today: undo always removes the item from the target album, even if it was already in it (`undoMove` in `i/Services/PhotoLibrary.swift`).
 
 ### Trash everywhere
@@ -341,8 +339,8 @@ The app uses sample photos in onboarding, the photo access screen and the Pro pa
 
 | Android feature | iOS equivalent | Status | iOS today | Notes |
 |---|---|---|---|---|
-| Browse, zoom, full screen | SwiftUI gestures | Same | ◐ | Zoom to 8× |
-| Swipe left to Trash | Same gesture | Adapted | ◐ | See Trash below |
+| Browse, zoom, full screen | SwiftUI gestures | Same | ✅ | Zoom to 8×. VoiceOver users go through items and trash them with its own actions |
+| Swipe left to Trash | Same gesture | Adapted | ✅ | See Trash below |
 | Swipe right to undo | Same gesture | Same | ✗ | Must ignore the left edge |
 | Session recap, action stamps | SwiftUI | Same | ✗ | |
 | All, Photos, Videos; Newest, Oldest | Same | Same | ✅ | |

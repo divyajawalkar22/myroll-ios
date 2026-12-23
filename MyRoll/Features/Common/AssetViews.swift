@@ -8,6 +8,8 @@ struct AssetImage: View {
     var contentMode: ContentMode = .fill
     /// Size in points. Nil means "fill the screen" (used by the full-screen viewer).
     var pointSize: CGSize? = CGSize(width: 140, height: 140)
+    /// Longest side in pixels when filling the screen. Raised while zoomed in, for a sharp picture.
+    var longestSide: CGFloat = 2400
 
     @Environment(PhotoLibrary.self) private var library
     @Environment(\.displayScale) private var displayScale
@@ -26,6 +28,9 @@ struct AssetImage: View {
                 } else {
                     Image(uiImage: image).resizable().scaledToFit()
                 }
+            } else if pointSize == nil {
+                // The viewer's own dark background, so a photo never flashes gray.
+                Color.clear
             } else {
                 Palette.panelRaised
             }
@@ -34,6 +39,7 @@ struct AssetImage: View {
         .onDisappear { cancel() }
         .onChange(of: asset.localIdentifier) { load() }
         .onChange(of: asset.modificationDate) { load(force: true) }
+        .onChange(of: longestSide) { if pointSize == nil { load(force: true) } }
     }
 
     private var targetSize: CGSize {
@@ -54,7 +60,7 @@ struct AssetImage: View {
         let size: CGSize
         if pointSize == nil {
             // Full screen: cap at a sensible size instead of loading huge originals.
-            let longest = 2400.0
+            let longest = Double(longestSide)
             let w = Double(asset.pixelWidth), h = Double(asset.pixelHeight)
             let scale = min(1, longest / max(max(w, h), 1))
             size = CGSize(width: w * scale, height: h * scale)
@@ -66,9 +72,12 @@ struct AssetImage: View {
             targetSize: size,
             contentMode: contentMode == .fill ? .aspectFill : .aspectFit,
             options: options
-        ) { result, _ in
+        ) { result, info in
             guard let result else { return }
+            let isPreview = info?[PHImageResultIsDegradedKey] as? Bool ?? false
             DispatchQueue.main.async {
+                // While a sharper copy loads, keep the one already showing.
+                if isPreview, loadedID == id, image != nil { return }
                 image = result
                 loadedID = id
             }

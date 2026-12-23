@@ -71,6 +71,7 @@ struct SortView: View {
                     currentID: $currentID,
                     sourceAlbum: scopeAlbum,
                     isImmersive: $immersive,
+                    onRefresh: pullToRefresh,
                     empty: emptyState
                 ) {
                     header(items: items)
@@ -137,6 +138,12 @@ struct SortView: View {
         case .shortcut(.screenshots):
             startOver(scope: .oldScreenshots, filter: .all, order: order)
         }
+    }
+
+    /// Reads the library again and starts from the top, in the same order. A shuffled list gets a new mix.
+    private func pullToRefresh() {
+        library.refresh()
+        withAnimation { startOver(scope: router.sortScope, filter: filter, order: order) }
     }
 
     /// Shows a list from its first item. Shuffle always gets a new mix.

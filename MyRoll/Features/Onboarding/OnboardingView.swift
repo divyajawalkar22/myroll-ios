@@ -353,3 +353,21 @@ struct DemoGuideView: View {
         show("Moved to Trash")
     }
 }
+
+/// Red "RELEASE TO TRASH" pill (Android: #FF476F at 88%, grows with progress).
+struct ReleaseToTrashPill: View {
+    let progress: CGFloat
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "xmark").scaledFont(12, weight: .bold)
+            Text("RELEASE TO TRASH").scaledFont(10, weight: .bold).kerning(0.5)
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .background(Palette.trashRed.opacity(0.88), in: RoundedRectangle(cornerRadius: 12))
+        .opacity(0.45 + 0.55 * progress)
+        .scaleEffect(0.92 + 0.08 * progress)
+    }
+}

@@ -1,11 +1,9 @@
-import AVFoundation
-import Photos
 import SwiftUI
-import UIKit
 
 /// The one-at-a-time sorter. Android equivalent: `MediaStage`.
-/// - Swipe up / down: next / previous (media follows the finger, rubber-bands at the ends).
-/// - Swipe left past 36%: "Release to trash".
+/// - Swipe up / down: next / previous. The next photo is already there and follows the finger.
+/// - Swipe left past a quarter of the width: Trash.
+/// - Pull down on the first item: refresh.
 /// - Right rail (Reels-style): Favorite, Tag, Move (tap = album sheet, hold + slide = quick move), Share.
 /// - Pinch / double-tap to zoom photos.
 struct MediaStage<Header: View>: View {
@@ -15,6 +13,8 @@ struct MediaStage<Header: View>: View {
     /// Called after an item leaves the list (moved out of the source album).
     var onItemRemoved: (MediaItem) -> Void = { _ in }
     @Binding var isImmersive: Bool
+    /// Pulling down on the first item. Nil turns it off.
+    var onRefresh: (() -> Void)? = nil
     /// Shown when there is nothing to sort.
     var empty = EmptyState(icon: "photo", title: "Nothing left here", message: "Every item in this list was moved or trashed.")
     @ViewBuilder var header: () -> Header
@@ -22,11 +22,15 @@ struct MediaStage<Header: View>: View {
     @Environment(PhotoLibrary.self) private var library
     @Environment(MetadataStore.self) private var metadata
 
-    @State private var dragOffset: CGSize = .zero
-    @State private var dragAxis: Axis?
-    @State private var passedTrashThreshold = false
-    @State private var direction = 1
+    @State private var drag: CGSize = .zero
+    @State private var dragStartX: CGFloat = 0
+    /// What letting go now would do. A haptic tick marks the moment it changes.
+    @State private var armed = ViewerSwipe.Outcome.none
+    /// The photo or video uses this touch itself, so the page stays put until the finger lifts.
+    @State private var dragIgnored = false
+    @GestureState private var isDragging = false
     @State private var zoomed = false
+    @State private var pinching = false
     @State private var favoriteOverrides: [String: Bool] = [:]
     @State private var isBusy = false
     @State private var toast: Toast?
@@ -48,26 +52,35 @@ struct MediaStage<Header: View>: View {
 
     private func isFavorite(_ item: MediaItem) -> Bool { favoriteOverrides[item.id] ?? item.isFavorite }
 
+    private var limits: ViewerSwipe.Limits {
+        ViewerSwipe.Limits(
+            hasNext: index.map { $0 < items.count - 1 } ?? false,
+            hasPrevious: index.map { $0 > 0 } ?? false,
+            canTrash: !isReadOnly,
+            canRefresh: onRefresh != nil
+        )
+    }
+
     var body: some View {
         GeometryReader { geo in
             ZStack {
                 Palette.stage.ignoresSafeArea()
 
-                if let item = current {
-                    mediaLayer(item, size: geo.size)
+                if current != nil {
+                    GeometryReader { screen in pager(size: screen.size) }
+                        .ignoresSafeArea()
                 } else {
                     empty
                 }
 
-                if !isImmersive {
-                    chrome(size: geo.size)
+                if onRefresh != nil, index == 0, drag.height > 0, drag.height > abs(drag.width) {
+                    RefreshMark(progress: min(1, drag.height / ViewerSwipe.pullDistance))
+                        .frame(maxHeight: .infinity, alignment: .top)
+                        .padding(.top, 18)
                 }
 
-                if dragAxis == .horizontal, dragOffset.width < 0 {
-                    ReleaseToTrashPill(progress: min(1, -dragOffset.width / (geo.size.width * 0.36)))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.leading, 18)
-                        .opacity(-dragOffset.width / geo.size.width > 0.08 ? 1 : 0)
+                if !isImmersive {
+                    chrome(size: geo.size)
                 }
 
                 if isImmersive {
@@ -101,6 +114,13 @@ struct MediaStage<Header: View>: View {
         }
         .foregroundStyle(Palette.softWhite)
         .statusBarHidden(isImmersive)
+        .onChange(of: isDragging) {
+            // Also runs when iOS cancels a swipe, for example for a phone call.
+            guard !isDragging else { return }
+            dragIgnored = false
+            settle()
+        }
+        .onChange(of: zoomed) { if zoomed { settle() } }
         .task(id: toast?.id) {
             guard toast != nil else { return }
             try? await Task.sleep(nanoseconds: 4_000_000_000)
@@ -113,6 +133,7 @@ struct MediaStage<Header: View>: View {
         }
         .onChange(of: currentID) {
             zoomed = false
+            pinching = false
             videoPlaying = false
         }
         .sheet(isPresented: $showAlbumPicker) {
@@ -127,82 +148,110 @@ struct MediaStage<Header: View>: View {
         .errorAlert($errorMessage)
     }
 
-    // MARK: Media layer
+    // MARK: Pages
 
-    private func mediaLayer(_ item: MediaItem, size: CGSize) -> some View {
-        Group {
-            if item.isVideo {
-                StageVideoView(asset: item.asset, isPlaying: $videoPlaying, showsInfo: !isImmersive,
-                               title: library.displayName(of: item), subtitle: detailLine(item))
-            } else {
-                ZoomableAssetImage(asset: item.asset, isZoomed: $zoomed)
-            }
-        }
-        .id(item.id)
-        .transition(.asymmetric(
-            insertion: .move(edge: direction > 0 ? .bottom : .top).combined(with: .opacity),
-            removal: .move(edge: direction > 0 ? .top : .bottom).combined(with: .opacity)
-        ))
-        .frame(width: size.width, height: size.height)
-        .offset(x: dragAxis == .horizontal ? dragOffset.width : 0,
-                y: dragAxis == .vertical ? dragOffset.height : 0)
-        .contentShape(Rectangle())
-        .gesture(stageDrag(size: size), including: zoomed ? .subviews : .all)
+    private struct Page: Identifiable {
+        let item: MediaItem
+        /// -1 above the screen, 0 on it, 1 below it.
+        let place: Int
+        var id: String { item.id }
     }
 
+    /// The item on screen and its neighbors, which load ahead so a swipe never shows an empty page.
+    private var pages: [Page] {
+        guard let index else { return [] }
+        return (-1...1).compactMap { place in
+            items.indices.contains(index + place) ? Page(item: library.current(items[index + place]), place: place) : nil
+        }
+    }
+
+    private func pager(size: CGSize) -> some View {
+        let pose = ViewerSwipe.pose(of: drag, startX: dragStartX, size: size, limits: limits)
+        let isVertical = abs(drag.height) > abs(drag.width)
+        return ZStack {
+            ForEach(pages) { page in
+                let isCurrent = page.place == 0
+                pageContent(page.item, isCurrent: isCurrent)
+                    .frame(width: size.width, height: size.height)
+                    .rotationEffect(.degrees(isCurrent ? pose.degrees : 0))
+                    .offset(x: isCurrent ? pose.x : 0,
+                            y: CGFloat(page.place) * size.height + (isCurrent || isVertical ? pose.y : 0))
+                    .zIndex(isCurrent ? 1 : 0)
+                    .accessibilityHidden(!isCurrent)
+                    // Trashed items leave to the left. Everything else comes and goes outside the screen.
+                    .transition(.move(edge: .leading).combined(with: .opacity))
+            }
+        }
+        .frame(width: size.width, height: size.height)
+        .contentShape(Rectangle())
+        .simultaneousGesture(stageDrag(size: size), including: zoomed ? .subviews : .all)
+    }
+
+    @ViewBuilder
+    private func pageContent(_ item: MediaItem, isCurrent: Bool) -> some View {
+        if item.isVideo, isCurrent {
+            StageVideoView(asset: item.asset, isPlaying: $videoPlaying, showsInfo: !isImmersive,
+                           title: library.displayName(of: item), subtitle: detailLine(item))
+        } else {
+            ZoomableMedia(contentSize: item.pixelSize, isCurrent: isCurrent, isZoomed: $zoomed, isPinching: $pinching) { scale in
+                AssetImage(asset: item.asset, contentMode: .fit, pointSize: nil, longestSide: scale > 2 ? 4096 : 2400)
+            }
+            .modifier(StageAccessibility(label: "Photo", value: positionText, step: step, trash: isReadOnly ? nil : trashCurrent))
+        }
+    }
+
+    private var positionText: String { "\((index ?? 0) + 1) of \(items.count)" }
+
     private func stageDrag(size: CGSize) -> some Gesture {
-        DragGesture(minimumDistance: 12)
+        // Measured on the whole screen, because swipes can also start on the caption.
+        DragGesture(minimumDistance: 12, coordinateSpace: .global)
+            .updating($isDragging) { _, state, _ in state = true }
             .onChanged { value in
-                let dx = value.translation.width, dy = value.translation.height
-                if dragAxis == nil {
-                    if abs(dy) > abs(dx) * 1.25 { dragAxis = .vertical } else if abs(dx) > abs(dy) * 1.25 { dragAxis = .horizontal }
+                if pinching || zoomed || isBusy { dragIgnored = true }
+                guard !dragIgnored else {
+                    settle()
+                    return
                 }
-                switch dragAxis {
-                case .vertical:
-                    let atEnd = (dy < 0 && index == items.count - 1) || (dy > 0 && index == 0)
-                    let factor: CGFloat = atEnd ? 0.28 : 0.72
-                    let limit = size.height * (atEnd ? 0.07 : 0.24)
-                    dragOffset = CGSize(width: 0, height: max(-limit, min(limit, dy * factor)))
-                case .horizontal:
-                    guard !isReadOnly else { return }
-                    let x = max(-size.width * 0.42, min(size.width * 0.12, dx))
-                    dragOffset = CGSize(width: x, height: 0)
-                    let passed = x <= -size.width * 0.36
-                    if passed != passedTrashThreshold {
-                        passedTrashThreshold = passed
-                        if passed { Haptics.press() }
-                    }
-                default:
-                    break
+                dragStartX = value.startLocation.x
+                drag = value.translation
+                let outcome = ViewerSwipe.outcome(of: drag, startX: dragStartX, width: size.width, limits: limits)
+                if outcome != armed {
+                    armed = outcome
+                    if outcome == .trash || outcome == .undo || outcome == .refresh { Haptics.press() }
                 }
             }
             .onEnded { value in
-                let dx = value.translation.width, dy = value.translation.height
-                let axis = dragAxis
-                dragAxis = nil
-                passedTrashThreshold = false
-                if axis == .vertical, abs(dy) > 26 {
-                    dragOffset = .zero
-                    step(dy < 0 ? 1 : -1)
-                } else if axis == .horizontal, !isReadOnly, dx <= -size.width * 0.36 {
-                    dragOffset = .zero
-                    trashCurrent()
-                } else {
-                    withAnimation(.spring(response: 0.22, dampingFraction: 0.85)) { dragOffset = .zero }
+                guard !dragIgnored else { return }
+                switch ViewerSwipe.outcome(of: value.translation, startX: value.startLocation.x, width: size.width, limits: limits) {
+                case .next: step(1)
+                case .previous: step(-1)
+                case .trash: trashCurrent()
+                case .refresh:
+                    settle()
+                    onRefresh?()
+                case .undo, .none: settle()
                 }
             }
     }
 
+    /// Puts the photo back in the middle.
+    private func settle() {
+        armed = .none
+        guard drag != .zero else { return }
+        withAnimation(.spring(response: 0.22, dampingFraction: 0.85)) { drag = .zero }
+    }
+
+    /// Shows the next (1) or previous (-1) item.
     private func step(_ delta: Int) {
-        guard let index else { return }
-        let target = index + delta
-        guard items.indices.contains(target) else {
-            withAnimation(.spring(response: 0.22, dampingFraction: 0.85)) { dragOffset = .zero }
-            return
-        }
-        direction = delta
-        withAnimation(.timingCurve(0.4, 0, 0.2, 1, duration: 0.295)) {
-            currentID = items[target].id
+        guard let index, items.indices.contains(index + delta) else { return settle() }
+        show(items[index + delta].id)
+    }
+
+    private func show(_ id: String?) {
+        armed = .none
+        withAnimation(.timingCurve(0.4, 0, 0.2, 1, duration: 0.2)) {
+            drag = .zero
+            currentID = id
         }
     }
 
@@ -227,6 +276,7 @@ struct MediaStage<Header: View>: View {
                 Spacer()
                 if let item = current, !item.isVideo {
                     detailsCard(item)
+                        .simultaneousGesture(stageDrag(size: size))
                         .padding(.leading, 12)
                         .padding(.trailing, 92)
                         .padding(.bottom, MyRollTabBar.height + 8)
@@ -377,8 +427,9 @@ struct MediaStage<Header: View>: View {
     private func trashCurrent() {
         guard let index, let item = current else { return }
         let next = nextID(afterRemoving: index)
-        direction = 1
+        armed = .none
         withAnimation(.easeOut(duration: 0.25)) {
+            drag = .zero
             library.moveToTrash([item])
             currentID = next
         }
@@ -399,8 +450,7 @@ struct MediaStage<Header: View>: View {
                 let record = try await library.move([item], from: source, to: album)
                 if leavesList {
                     let next = nextID(afterRemoving: index)
-                    direction = 1
-                    withAnimation { currentID = next }
+                    show(next)
                     onItemRemoved(item)
                 }
                 toast = Toast(message: "Moved to \(album.title)") {
@@ -429,358 +479,5 @@ struct MediaStage<Header: View>: View {
             }
             isPreparingShare = false
         }
-    }
-}
-
-// MARK: - Rail pieces
-
-/// 48pt circle with a label below (Android rail button).
-struct RailButton: View {
-    let icon: String
-    let title: String
-    var tint: Color = Palette.softWhite
-    var size: CGFloat = 48
-    var background: Color = Color.black.opacity(0.35)
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            VStack(spacing: 4) {
-                Image(systemName: icon)
-                    .scaledFont(21)
-                    .foregroundStyle(tint)
-                    .frame(width: size, height: size)
-                    .background(background, in: Circle())
-                Text(title).scaledFont(10, weight: .medium).foregroundStyle(Palette.softWhite)
-            }
-            .shadow(color: .black.opacity(0.35), radius: 4)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(title)
-    }
-}
-
-/// Red "RELEASE TO TRASH" pill (Android: #FF476F at 88%, grows with progress).
-struct ReleaseToTrashPill: View {
-    let progress: CGFloat
-
-    var body: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "xmark").scaledFont(12, weight: .bold)
-            Text("RELEASE TO TRASH").scaledFont(10, weight: .bold).kerning(0.5)
-        }
-        .foregroundStyle(.white)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 9)
-        .background(Palette.trashRed.opacity(0.88), in: RoundedRectangle(cornerRadius: 12))
-        .opacity(0.45 + 0.55 * progress)
-        .scaleEffect(0.92 + 0.08 * progress)
-    }
-}
-
-struct MovePaletteState {
-    var isShown = false
-    var pressStart: Date?
-    var hovered: String?
-    var frames: [String: CGRect] = [:]
-}
-
-/// Recent-album circles + "All" shown while holding Move.
-struct MovePalette: View {
-    let albums: [MediaAlbum]
-    let hovered: String?
-    /// Reports each target's frame in the "stage" coordinate space, for hit-testing while sliding.
-    let onFrame: (String, CGRect) -> Void
-    let onClose: () -> Void
-
-    var body: some View {
-        HStack(spacing: 1) {
-            ForEach(albums.prefix(3)) { album in
-                target(id: album.id, title: album.title) {
-                    AlbumCover(album: album, cornerRadius: 25).frame(width: 50, height: 50)
-                }
-            }
-            target(id: "all", title: "All") {
-                Image(systemName: "folder")
-                    .scaledFont(20)
-                    .foregroundStyle(Palette.lime)
-                    .frame(width: 50, height: 50)
-                    .background(Palette.panelRaised, in: Circle())
-            }
-            Button(action: onClose) {
-                Image(systemName: "xmark").scaledFont(12, weight: .semibold).frame(width: 30, height: 30)
-            }
-            .accessibilityLabel("Close")
-        }
-        .padding(.horizontal, 6)
-        .padding(.vertical, 7)
-        .background(Palette.panel.opacity(0.95), in: Capsule())
-        .shadow(color: .black.opacity(0.5), radius: 12)
-    }
-
-    private func target<Content: View>(id: String, title: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(spacing: 3) {
-            content()
-                .overlay(Circle().strokeBorder(Palette.lime, lineWidth: hovered == id ? 2 : 0))
-                .scaleEffect(hovered == id ? 1.08 : 1)
-            Text(title).scaledFont(9).lineLimit(1)
-        }
-        .frame(width: 56)
-        .background(
-            GeometryReader { geo in
-                let frame = geo.frame(in: .named("stage"))
-                Color.clear
-                    .onAppear { onFrame(id, frame) }
-                    .onChange(of: frame) { onFrame(id, frame) }
-            }
-        )
-        .animation(.easeOut(duration: 0.12), value: hovered)
-    }
-}
-
-// MARK: - Zoomable photo
-
-/// Pinch 1–4x, pan when zoomed, double-tap toggles 1x / 2x (Android behaviour).
-struct ZoomableAssetImage: View {
-    let asset: PHAsset
-    @Binding var isZoomed: Bool
-
-    @State private var scale: CGFloat = 1
-    @State private var baseScale: CGFloat = 1
-    @State private var offset: CGSize = .zero
-    @State private var baseOffset: CGSize = .zero
-
-    var body: some View {
-        GeometryReader { geo in
-            AssetImage(asset: asset, contentMode: .fit, pointSize: nil)
-                .frame(width: geo.size.width, height: geo.size.height)
-                .scaleEffect(scale)
-                .offset(offset)
-                .gesture(
-                    MagnifyGesture()
-                        .onChanged { value in
-                            scale = min(4, max(1, baseScale * value.magnification))
-                            isZoomed = scale > 1.01
-                        }
-                        .onEnded { _ in
-                            baseScale = scale
-                            if scale <= 1.01 { reset() } else { clampOffset(geo.size) }
-                        }
-                )
-                .simultaneousGesture(
-                    DragGesture()
-                        .onChanged { value in
-                            guard scale > 1.01 else { return }
-                            offset = CGSize(width: baseOffset.width + value.translation.width,
-                                            height: baseOffset.height + value.translation.height)
-                        }
-                        .onEnded { _ in
-                            guard scale > 1.01 else { return }
-                            clampOffset(geo.size)
-                        },
-                    including: scale > 1.01 ? .all : .none
-                )
-                .onTapGesture(count: 2) {
-                    withAnimation(.easeOut(duration: 0.2)) {
-                        if scale > 1.01 { reset() } else { scale = 2; baseScale = 2; isZoomed = true }
-                    }
-                }
-        }
-        .clipped()
-    }
-
-    private func clampOffset(_ size: CGSize) {
-        let maxX = size.width * (scale - 1) / 2
-        let maxY = size.height * (scale - 1) / 2
-        withAnimation(.easeOut(duration: 0.15)) {
-            offset = CGSize(width: max(-maxX, min(maxX, offset.width)), height: max(-maxY, min(maxY, offset.height)))
-        }
-        baseOffset = offset
-    }
-
-    private func reset() {
-        scale = 1
-        baseScale = 1
-        offset = .zero
-        baseOffset = .zero
-        isZoomed = false
-    }
-}
-
-// MARK: - Video
-
-/// Video page: poster + big play button; while playing, tap toggles pause and a control row shows
-/// play/pause, time, scrubber and speed (Android video overlay). Uses AVPlayerLayer so swipes still work.
-struct StageVideoView: View {
-    let asset: PHAsset
-    @Binding var isPlaying: Bool
-    var showsInfo: Bool
-    var title: String
-    var subtitle: String
-
-    @Environment(PhotoLibrary.self) private var library
-    @State private var player: AVPlayer?
-    @State private var failed = false
-    @State private var current: Double = 0
-    @State private var duration: Double = 0
-    @State private var speed: Float = 1
-    @State private var timeObserver: Any?
-    @State private var feedbackIcon: String?
-
-    var body: some View {
-        ZStack {
-            AssetImage(asset: asset, contentMode: .fit, pointSize: nil)
-                .opacity(player == nil ? 1 : 0)
-            if let player {
-                PlayerLayerView(player: player)
-            }
-            if player == nil && !failed {
-                Button { Task { await start() } } label: {
-                    Image(systemName: "play.fill")
-                        .scaledFont(30)
-                        .frame(width: 66, height: 66)
-                        .background(Color.black.opacity(0.45), in: Circle())
-                }
-                .accessibilityLabel("Play video")
-            }
-            if let feedbackIcon {
-                Image(systemName: feedbackIcon)
-                    .scaledFont(30)
-                    .frame(width: 70, height: 70)
-                    .background(Palette.ink.opacity(0.6), in: Circle())
-                    .transition(.opacity)
-            }
-            if failed {
-                VStack(spacing: 8) {
-                    Text("Video couldn't play").scaledFont(14, weight: .semibold)
-                    Button("Retry") { failed = false; Task { await start() } }.foregroundStyle(Palette.lime)
-                }
-                .padding()
-                .background(Color.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 16))
-            }
-            if showsInfo {
-                controls
-            }
-        }
-        .contentShape(Rectangle())
-        .onTapGesture { togglePlay() }
-        .onDisappear { stop() }
-    }
-
-    private var controls: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Spacer()
-            Text(title).scaledFont(14, weight: .semibold).lineLimit(1)
-            Text(subtitle).scaledFont(11).foregroundStyle(Palette.muted).lineLimit(1)
-            if player != nil {
-                HStack(spacing: 10) {
-                    Button { togglePlay() } label: {
-                        Image(systemName: isPlaying ? "pause.fill" : "play.fill").scaledFont(16).frame(width: 42, height: 42)
-                    }
-                    .accessibilityLabel(isPlaying ? "Pause" : "Play")
-                    Text(Formatting.duration(current)).scaledFont(11).monospacedDigit()
-                    Slider(value: Binding(get: { current }, set: { seek(to: $0) }), in: 0...max(duration, 0.1))
-                        .tint(Palette.lime)
-                    Text(Formatting.duration(duration)).scaledFont(11).monospacedDigit()
-                    Menu {
-                        ForEach([Float(0.5), 1, 1.5, 2], id: \.self) { value in
-                            Button(value == 1 ? "Normal speed" : "\(value.formatted())× speed") { setSpeed(value) }
-                        }
-                    } label: {
-                        Text("\(speed.formatted())×").scaledFont(12, weight: .semibold)
-                    }
-                }
-            }
-        }
-        .padding(.leading, 14)
-        .padding(.trailing, 88)
-        .padding(.bottom, MyRollTabBar.height + 30)
-        .background(alignment: .bottom) {
-            LinearGradient(colors: [.clear, Color.black.opacity(0.9)], startPoint: .top, endPoint: .bottom)
-                .frame(height: 220)
-                .allowsHitTesting(false)
-        }
-    }
-
-    private func togglePlay() {
-        guard let player else {
-            Task { await start() }
-            return
-        }
-        if isPlaying { player.pause() } else { player.rate = speed }
-        isPlaying.toggle()
-        let icon = isPlaying ? "play.fill" : "pause.fill"
-        withAnimation { feedbackIcon = icon }
-        Task {
-            try? await Task.sleep(nanoseconds: 650_000_000)
-            withAnimation { if feedbackIcon == icon { feedbackIcon = nil } }
-        }
-    }
-
-    private func start() async {
-        let options = PHVideoRequestOptions()
-        options.isNetworkAccessAllowed = true
-        options.deliveryMode = .automatic
-        let item: AVPlayerItem? = await withCheckedContinuation { continuation in
-            library.imageManager.requestPlayerItem(forVideo: asset, options: options) { item, _ in
-                continuation.resume(returning: item)
-            }
-        }
-        guard let item else {
-            failed = true
-            return
-        }
-        let newPlayer = AVPlayer(playerItem: item)
-        duration = asset.duration
-        let total = duration
-        timeObserver = newPlayer.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.25, preferredTimescale: 600), queue: .main) { time in
-            let seconds = time.seconds
-            DispatchQueue.main.async {
-                current = seconds
-                if total > 0, seconds >= total - 0.05 { isPlaying = false }
-            }
-        }
-        player = newPlayer
-        newPlayer.rate = speed
-        isPlaying = true
-    }
-
-    private func seek(to seconds: Double) {
-        current = seconds
-        player?.seek(to: CMTime(seconds: seconds, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
-    }
-
-    private func setSpeed(_ value: Float) {
-        speed = value
-        if isPlaying { player?.rate = value }
-    }
-
-    private func stop() {
-        player?.pause()
-        if let timeObserver { player?.removeTimeObserver(timeObserver) }
-        timeObserver = nil
-        isPlaying = false
-    }
-}
-
-/// AVPlayerLayer without built-in controls, so the stage's swipe gestures keep working on videos.
-struct PlayerLayerView: UIViewRepresentable {
-    let player: AVPlayer
-
-    final class PlayerView: UIView {
-        override class var layerClass: AnyClass { AVPlayerLayer.self }
-        var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
-    }
-
-    func makeUIView(context: Context) -> PlayerView {
-        let view = PlayerView()
-        view.isUserInteractionEnabled = false
-        view.playerLayer.videoGravity = .resizeAspect
-        view.playerLayer.player = player
-        return view
-    }
-
-    func updateUIView(_ view: PlayerView, context: Context) {
-        if view.playerLayer.player !== player { view.playerLayer.player = player }
     }
 }

@@ -1,0 +1,71 @@
+import XCTest
+@testable import MyRoll
+
+final class ViewerSwipeTests: XCTestCase {
+    private let width: CGFloat = 400
+    private let all = ViewerSwipe.Limits(hasNext: true, hasPrevious: true, canTrash: true, canUndo: true, canRefresh: true)
+
+    private func outcome(_ x: CGFloat, _ y: CGFloat, from startX: CGFloat = 200, limits: ViewerSwipe.Limits? = nil) -> ViewerSwipe.Outcome {
+        ViewerSwipe.outcome(of: CGSize(width: x, height: y), startX: startX, width: width, limits: limits ?? all)
+    }
+
+    func testTrashNeedsAClearSidewaysSwipePastAQuarter() {
+        XCTAssertEqual(outcome(-104, 0), .trash)
+        XCTAssertEqual(outcome(-103, 0), .none)
+        XCTAssertEqual(outcome(-110, 100), .none, "A diagonal swipe must never trash")
+        XCTAssertEqual(outcome(-200, 0, limits: .init(canTrash: false)), .none)
+    }
+
+    func testUndoIgnoresTheEdgesOfTheScreen() {
+        XCTAssertEqual(outcome(150, 0), .undo)
+        XCTAssertEqual(outcome(150, 0, from: 20), .none)
+        XCTAssertEqual(outcome(150, 0, limits: .init(canUndo: false)), .none)
+    }
+
+    func testVerticalSwipesTurnThePage() {
+        XCTAssertEqual(outcome(0, -27), .next)
+        XCTAssertEqual(outcome(0, 27), .previous)
+        XCTAssertEqual(outcome(0, -20), .none)
+        XCTAssertEqual(outcome(0, -300, limits: .init(hasNext: false)), .none)
+    }
+
+    func testPullingDownRefreshesOnlyOnTheFirstItem() {
+        XCTAssertEqual(outcome(0, 150), .previous)
+        let first = ViewerSwipe.Limits(hasPrevious: false, canRefresh: true)
+        XCTAssertEqual(outcome(0, 150, limits: first), .refresh)
+        XCTAssertEqual(outcome(0, 100, limits: first), .none)
+    }
+
+    func testThePhotoOnlyFollowsSwipesThatDoSomething() {
+        let size = CGSize(width: width, height: 800)
+        func pose(_ x: CGFloat, _ y: CGFloat, _ limits: ViewerSwipe.Limits) -> ViewerSwipe.Pose {
+            ViewerSwipe.pose(of: CGSize(width: x, height: y), startX: 200, size: size, limits: limits)
+        }
+        XCTAssertLessThan(pose(-200, 0, all).x, -150)
+        XCTAssertGreaterThan(pose(-200, 0, .init(canTrash: false)).x, -40)
+        XCTAssertEqual(pose(0, -300, all).y, -300)
+        XCTAssertEqual(pose(0, -800, .init(hasNext: false)).y, -56, accuracy: 0.01)
+    }
+}
+
+final class ViewerZoomTests: XCTestCase {
+    func testScaleStaysBetweenOneAndEight() {
+        XCTAssertEqual(ViewerZoom.scale(0.4), 1)
+        XCTAssertEqual(ViewerZoom.scale(20), 8)
+    }
+
+    func testTheSpotUnderTheFingersStaysThere() {
+        let focus = CGPoint(x: 100, y: -50)
+        let offset = ViewerZoom.offset(.zero, from: 1, to: 3, focus: focus)
+        // A point of the picture at `focus` is drawn at focus * scale + offset.
+        XCTAssertEqual(focus.x * 3 + offset.width, focus.x, accuracy: 0.001)
+        XCTAssertEqual(focus.y * 3 + offset.height, focus.y, accuracy: 0.001)
+    }
+
+    func testAPhotoWithBlackBarsStaysCenteredUntilItFillsTheScreen() {
+        let screen = CGSize(width: 400, height: 800), landscape = CGSize(width: 4000, height: 2000)
+        let far = CGSize(width: 900, height: 900)
+        XCTAssertEqual(ViewerZoom.clamped(far, scale: 2, content: landscape, in: screen), CGSize(width: 200, height: 0))
+        XCTAssertEqual(ViewerZoom.clamped(far, scale: 1, content: landscape, in: screen), .zero)
+    }
+}
