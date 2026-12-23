@@ -62,8 +62,11 @@ final class ScreensUITests: XCTestCase {
     func testYouSwitchesBetweenItsGrids() {
         open("you")
         app.buttons["you-tagged"].tap()
-        XCTAssertTrue(app.staticTexts["No tags yet"].waitForExistence(timeout: 10))
+        // Another test may have added a tag, so this doesn't look at what the grid holds.
+        XCTAssertTrue(app.buttons["you-tagged"].isSelected)
+        picture("you-tagged")
         app.swipeRight()
+        XCTAssertTrue(app.buttons["you-favorites"].isSelected, "Swiping right should go back to Favorites")
         XCTAssertTrue(app.staticTexts["No favorites yet"].waitForExistence(timeout: 10))
         app.buttons["Edit profile"].tap()
         XCTAssertTrue(app.buttons["Change photo"].waitForExistence(timeout: 10))
@@ -91,8 +94,11 @@ final class ScreensUITests: XCTestCase {
             XCTAssertTrue(move.waitForExistence(timeout: 30))
             move.tap()
             XCTAssertTrue(app.staticTexts["Move to album"].waitForExistence(timeout: 10))
+            // Not by its name alone: Sort has a "Trips" filter above the sheet too.
+            let choice = app.buttons["pick-Trips"].firstMatch
+            XCTAssertTrue(choice.waitForExistence(timeout: 10))
             sleep(1)
-            album.tap()
+            choice.tap()
             XCTAssertTrue(app.staticTexts["Move to album"].waitForNonExistence(timeout: 10))
             sleep(2)
         }

@@ -667,6 +667,7 @@ struct AlbumPickerSheet: View {
                             .frame(width: 72)
                         }
                         .buttonStyle(.plain)
+                        .accessibilityIdentifier("pick-\(album.title)")
                     }
                 }
             }
@@ -702,6 +703,7 @@ struct AlbumPickerSheet: View {
                         .background(Palette.panelRaised, in: RoundedRectangle(cornerRadius: 15))
                     }
                     .buttonStyle(.plain)
+                    .accessibilityIdentifier("pick-\(album.title)")
                 }
             }
         } else {
@@ -720,6 +722,7 @@ struct AlbumPickerSheet: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityIdentifier("pick-\(album.title)")
                 }
             }
         }
