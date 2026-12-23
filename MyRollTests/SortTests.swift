@@ -127,3 +127,34 @@ final class VideoLineTests: XCTestCase {
         XCTAssertEqual(VideoLine.tick(duration: 2), 1.0 / 60, accuracy: 0.0001)
     }
 }
+
+final class TakenDateTests: XCTestCase {
+    private var calendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        return calendar
+    }
+
+    private func date(_ year: Int, _ month: Int, _ day: Int, _ hour: Int = 18) -> Date {
+        calendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour, minute: 45))!
+    }
+
+    private func taken(_ date: Date?) -> TakenDate? {
+        TakenDate(date, now: self.date(2026, 12, 23, 1), calendar: calendar, locale: Locale(identifier: "en_GB"))
+    }
+
+    func testDaysAreNamedByTheCalendarNotByHours() {
+        XCTAssertEqual(taken(date(2026, 12, 23, 0))?.day, "Today")
+        XCTAssertEqual(taken(date(2026, 12, 22, 23))?.day, "Yesterday")
+        XCTAssertEqual(taken(date(2026, 12, 21))?.day.contains("21 Dec"), true)
+        XCTAssertNil(taken(nil))
+    }
+
+    func testAgoStartsAfterTwoMonths() {
+        XCTAssertNil(taken(date(2026, 10, 24))?.ago)
+        XCTAssertEqual(taken(date(2026, 10, 23))?.ago, "2 months ago")
+        XCTAssertEqual(taken(date(2025, 12, 23))?.ago, "A year ago")
+        XCTAssertEqual(taken(date(2023, 1, 5))?.ago, "3 years ago")
+        XCTAssertEqual(taken(date(2023, 1, 5))?.time, "18:45")
+    }
+}

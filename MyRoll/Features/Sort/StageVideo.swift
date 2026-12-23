@@ -18,12 +18,13 @@ struct VideoPage: View {
 
     var body: some View {
         ZStack {
-            ZoomableMedia(contentSize: item.pixelSize, isCurrent: isCurrent, isZoomed: $isZoomed, isPinching: $isPinching,
-                          onTap: { video.tap(item.asset, soundOn: soundOn) }) { _ in
+            ZoomableMedia(contentSize: item.pixelSize, isCurrent: isCurrent, isZoomed: $isZoomed, isPinching: $isPinching) { _ in
                 ZStack {
                     AssetImage(asset: item.asset, contentMode: .fit, pointSize: nil)
                     if isPlayingHere, let player = video.player { PlayerLayerView(player: player) }
                 }
+            } onTap: {
+                video.tap(item.asset, soundOn: soundOn)
             }
             .modifier(HoldGesture(isEnabled: isPlayingHere && !isZoomed) { held in
                 isHolding = held

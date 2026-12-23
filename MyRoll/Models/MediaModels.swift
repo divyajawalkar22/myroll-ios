@@ -7,6 +7,7 @@ struct MediaItem: Identifiable, Hashable {
 
     var id: String { asset.localIdentifier }
     var isVideo: Bool { asset.mediaType == .video }
+    var isLivePhoto: Bool { asset.mediaSubtypes.contains(.photoLive) }
     var isFavorite: Bool { asset.isFavorite }
     var duration: TimeInterval { asset.duration }
     var date: Date? { asset.creationDate ?? asset.modificationDate }

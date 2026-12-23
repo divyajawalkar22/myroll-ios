@@ -349,11 +349,11 @@ The app uses sample photos in onboarding, the photo access screen and the Pro pa
 | Favorite | Photos app favorite | Same | ✅ | Also shows in Apple Photos |
 | Move to album | Add to the album | Adapted | ✅ | A photo stays in the main library and can be in several albums. The next photo shows at once |
 | Hold Move for recent albums | Same gesture | Same | ✅ | |
-| Share | Share sheet | Same | ◐ | Live Photos are shared as a still today; share the moving version too |
+| Share | Share sheet | Same | ✅ | Live Photos are shared with their moving part. Apple does not document this for the share sheet, so it needs a check on a real iPhone |
 | Reels-style video player | AVPlayer | Same | ✅ | No buttons while playing, only a thin lime line. Tap starts and pauses; double-tap or pinch zooms. Holding plays at 2×, and sliding up 56 pt locks it. Dragging the line hides the caption and shows a small picture and the time. Android's "Open with…" for videos that can't play has no iOS equivalent; the user can share the video instead |
 | Sound on or off | AVPlayer | Same | ✅ | Small button just above play, shown only while paused. The choice is remembered. Muted videos leave the user's music playing. Never changes the phone's volume |
-| Motion photos | Live Photos | Same | ✗ | |
-| Details sheet | PhotoKit | Same | ◐ | |
+| Motion photos | Live Photos | Same | ✅ | Hold to play, without sound. Loads once a photo has settled on screen |
+| Details sheet | PhotoKit | Same | ✅ | Also lists the tags. Edit joins the caption with the editors (step 7), and the MyRoll-only title with tags (step 4) |
 | Rename file | A MyRoll-only title | **Not possible** | ✗ | iOS gives the original name as read-only. The title would be used in MyRoll and its search, not in Apple Photos |
 | Set as wallpaper | Share sheet | **Not possible** | ✗ | iOS has no wallpaper function for apps. The user can share or open the photo in Apple Photos and set it there |
 | Grid with multi-select | Grid | Same | ✅ | |

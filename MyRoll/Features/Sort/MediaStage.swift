@@ -6,7 +6,7 @@ import SwiftUI
 /// - Swipe right: undo, up to 10 times.
 /// - Pull down on the first item: refresh.
 /// - Right rail (Reels-style): Favorite, Tag, Move (tap = album sheet, hold + slide = quick move), Share.
-/// - Pinch / double-tap to zoom photos.
+/// - Pinch or double-tap to zoom. Hold a video for 2× or a Live Photo to play it.
 struct MediaStage<Header: View>: View {
     let items: [MediaItem]
     @Binding var currentID: String?
@@ -26,7 +26,6 @@ struct MediaStage<Header: View>: View {
     @ViewBuilder var header: () -> Header
 
     @Environment(PhotoLibrary.self) private var library
-    @Environment(MetadataStore.self) private var metadata
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
 
@@ -45,6 +44,7 @@ struct MediaStage<Header: View>: View {
     @State private var errorMessage: String?
     @State private var showAlbumPicker = false
     @State private var tagItem: MediaItem?
+    @State private var detailsItem: MediaItem?
     @State private var shareItem: ShareItem?
     @State private var isPreparingShare = false
     @State private var palette = MovePaletteState()
@@ -63,7 +63,7 @@ struct MediaStage<Header: View>: View {
 
     private func isFavorite(_ item: MediaItem) -> Bool { favoriteOverrides[item.id] ?? item.isFavorite }
 
-    private var hasSheet: Bool { showAlbumPicker || tagItem != nil || shareItem != nil }
+    private var hasSheet: Bool { showAlbumPicker || tagItem != nil || detailsItem != nil || shareItem != nil }
 
     private var limits: ViewerSwipe.Limits {
         ViewerSwipe.Limits(
@@ -76,6 +76,23 @@ struct MediaStage<Header: View>: View {
     }
 
     var body: some View {
+        observed
+            .foregroundStyle(Palette.softWhite)
+            .statusBarHidden(isImmersive)
+            .sheet(isPresented: $showAlbumPicker) {
+                AlbumPickerSheet(excluding: sourceAlbum) { album in move(to: album) }
+            }
+            .sheet(item: $tagItem) { item in
+                TagEditorSheet(item: item) { message in toast = Toast(message: message) }
+            }
+            .sheet(item: $detailsItem) { MediaDetailsSheet(item: $0) }
+            .sheet(item: $shareItem) { item in
+                ShareSheet(items: item.contents).ignoresSafeArea()
+            }
+            .errorAlert($errorMessage)
+    }
+
+    private var stage: some View {
         GeometryReader { geo in
             ZStack {
                 Palette.stage.ignoresSafeArea()
@@ -134,8 +151,11 @@ struct MediaStage<Header: View>: View {
             }
             .coordinateSpace(name: "stage")
         }
-        .foregroundStyle(Palette.softWhite)
-        .statusBarHidden(isImmersive)
+    }
+
+    /// The stage, and what it does when something around it changes.
+    private var observed: some View {
+        stage
         .onChange(of: isDragging) {
             // Also runs when iOS cancels a swipe, for example for a phone call.
             guard !isDragging else { return }
@@ -163,16 +183,6 @@ struct MediaStage<Header: View>: View {
             holding = false
             video.stop()
         }
-        .sheet(isPresented: $showAlbumPicker) {
-            AlbumPickerSheet(excluding: sourceAlbum) { album in move(to: album) }
-        }
-        .sheet(item: $tagItem) { item in
-            TagEditorSheet(item: item) { message in toast = Toast(message: message) }
-        }
-        .sheet(item: $shareItem) { item in
-            ShareSheet(items: item.urls).ignoresSafeArea()
-        }
-        .errorAlert($errorMessage)
     }
 
     // MARK: Pages
@@ -220,10 +230,8 @@ struct MediaStage<Header: View>: View {
             VideoPage(item: item, isCurrent: isCurrent, video: video, soundOn: $videoSoundOn,
                       isZoomed: $zoomed, isPinching: $pinching, isHolding: $holding, accessibility: accessibility(for: item))
         } else {
-            ZoomableMedia(contentSize: item.pixelSize, isCurrent: isCurrent, isZoomed: $zoomed, isPinching: $pinching) { scale in
-                AssetImage(asset: item.asset, contentMode: .fit, pointSize: nil, longestSide: scale > 2 ? 4096 : 2400)
-            }
-            .modifier(accessibility(for: item))
+            PhotoPage(item: item, isCurrent: isCurrent, isZoomed: $zoomed, isPinching: $pinching, isHolding: $holding,
+                      accessibility: accessibility(for: item))
         }
     }
 
@@ -311,6 +319,13 @@ struct MediaStage<Header: View>: View {
             VStack(spacing: 0) {
                 header()
                     .opacity(video.hidesControls ? 0 : 1)
+                if current?.isLivePhoto == true {
+                    LivePhotoBadge(isActive: holding)
+                        .opacity(1 - min(1, max(abs(drag.width), abs(drag.height)) / 160))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.leading, 14)
+                        .padding(.top, 8)
+                }
                 Spacer()
                 // A started video shows its caption above its line instead.
                 if let item = current, !video.isActive {
@@ -332,33 +347,10 @@ struct MediaStage<Header: View>: View {
     }
 
     private func caption(_ item: MediaItem) -> some View {
-        detailsCard(item)
+        MediaCaption(item: item) { detailsItem = item }
             .padding(.leading, 12)
             .padding(.trailing, 92)
             .padding(.bottom, 8)
-    }
-
-    private func detailLine(_ item: MediaItem) -> String {
-        let place = library.albumName(of: item).map { "In \($0)" } ?? "Gallery"
-        return "\(Formatting.date(item.date))  ·  \(place)"
-    }
-
-    private func detailsCard(_ item: MediaItem) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(library.displayName(of: item)).scaledFont(14, weight: .medium).lineLimit(1)
-            Text(detailLine(item)).scaledFont(11).foregroundStyle(Palette.muted).lineLimit(1)
-            let tags = metadata.tags(for: item.id)
-            if !tags.isEmpty {
-                Text(tags.map { "#\($0)" }.joined(separator: "  "))
-                    .scaledFont(11, weight: .medium)
-                    .foregroundStyle(Palette.lime)
-                    .lineLimit(1)
-            }
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.ink.opacity(0.6), in: RoundedRectangle(cornerRadius: 14))
     }
 
     private func actionRail(_ item: MediaItem) -> some View {
@@ -525,7 +517,7 @@ struct MediaStage<Header: View>: View {
         isPreparingShare = true
         Task {
             do {
-                shareItem = ShareItem(urls: [try await library.exportForSharing(item)])
+                shareItem = ShareItem(contents: [try await library.shareable(item)])
             } catch {
                 errorMessage = "Couldn't prepare this item for sharing. \(error.localizedDescription)"
             }

@@ -83,6 +83,14 @@ jobs:
           xcrun xcresulttool export diagnostics --path UITests.xcresult --output-path activity/xcode || true
           find activity/xcode -type d -name simctl_diagnostics -prune -exec rm -rf {} + || true
 
+      - name: Save the UI tests' pictures
+        if: success()
+        run: |
+          mkdir -p screenshots
+          xcrun xcresulttool export attachments --path UITests.xcresult --output-path pictures
+          # The exported names are random; the manifest knows the real ones.
+          python3 scripts/name-pictures.py pictures screenshots
+
       # Still useful when the UI test failed: the screenshots show why.
       - name: Screenshot every tab
         if: always() && steps.sim.outputs.udid != ''

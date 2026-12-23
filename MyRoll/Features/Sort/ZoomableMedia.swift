@@ -9,8 +9,8 @@ struct ZoomableMedia<Content: View>: View {
     @Binding var isZoomed: Bool
     /// True while two fingers are pinching, so the sorter doesn't turn the page.
     @Binding var isPinching: Bool
-    var onTap: () -> Void = {}
     @ViewBuilder let content: (_ scale: CGFloat) -> Content
+    var onTap: () -> Void = {}
 
     private struct PinchStart {
         let scale: CGFloat

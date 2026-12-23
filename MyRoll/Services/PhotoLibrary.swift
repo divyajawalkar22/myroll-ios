@@ -382,6 +382,12 @@ final class PhotoLibrary {
 
     // MARK: Sharing
 
+    /// What the share sheet needs for an item: a Live Photo with its moving part, or a file.
+    func shareable(_ item: MediaItem) async throws -> Any {
+        if item.isLivePhoto, let photo = await PhotoReader.livePhoto(of: item.asset, original: true) { return photo }
+        return try await exportForSharing(item)
+    }
+
     /// Copies the original (or edited) file to a temporary folder so it can be shared.
     func exportForSharing(_ item: MediaItem) async throws -> URL {
         let asset = item.asset

@@ -338,7 +338,7 @@ struct MediaLibraryScreen: View {
             AlbumPickerSheet(excluding: sourceAlbum) { album in moveSelection(to: album) }
         }
         .sheet(item: $shareItem) { item in
-            ShareSheet(items: item.urls).ignoresSafeArea()
+            ShareSheet(items: item.contents).ignoresSafeArea()
         }
         .confirmationDialog(
             "Delete \(selection.count) item\(selection.count == 1 ? "" : "s") from your iPhone?",
@@ -411,14 +411,14 @@ struct MediaLibraryScreen: View {
     private func shareSelection() {
         let chosen = selectedItems
         Task {
-            var urls: [URL] = []
+            var contents: [Any] = []
             for item in chosen {
-                if let url = try? await library.exportForSharing(item) { urls.append(url) }
+                if let content = try? await library.shareable(item) { contents.append(content) }
             }
-            if urls.isEmpty {
+            if contents.isEmpty {
                 errorMessage = "Couldn't prepare these items for sharing."
             } else {
-                shareItem = ShareItem(urls: urls)
+                shareItem = ShareItem(contents: contents)
             }
         }
     }
@@ -456,7 +456,8 @@ struct EmptyState: View {
 
 struct ShareItem: Identifiable {
     let id = UUID()
-    let urls: [URL]
+    /// Files and Live Photos.
+    let contents: [Any]
 }
 
 struct ShareSheet: UIViewControllerRepresentable {
