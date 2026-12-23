@@ -48,6 +48,8 @@ final class AppRouter {
     var sortMenuOpen = false
     /// Counts taps on a tab that is already open, so its screen can go back to the start.
     private(set) var retaps: [AppTab: Int] = [:]
+    /// What the user did in the Sort tab, for undo.
+    let sortSession = SortSession()
     /// Hidden while the Sort viewer is in full-screen mode.
     var hidesTabBar = false
     /// The bar steps aside while the user scrolls down a list.

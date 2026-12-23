@@ -3,6 +3,7 @@ import SwiftUI
 /// The one-at-a-time sorter. Android equivalent: `MediaStage`.
 /// - Swipe up / down: next / previous. The next photo is already there and follows the finger.
 /// - Swipe left past a quarter of the width: Trash.
+/// - Swipe right: undo, up to 10 times.
 /// - Pull down on the first item: refresh.
 /// - Right rail (Reels-style): Favorite, Tag, Move (tap = album sheet, hold + slide = quick move), Share.
 /// - Pinch / double-tap to zoom photos.
@@ -12,6 +13,9 @@ struct MediaStage<Header: View>: View {
     var sourceAlbum: MediaAlbum? = nil
     /// Called after an item leaves the list (moved out of the source album).
     var onItemRemoved: (MediaItem) -> Void = { _ in }
+    /// Called when undo brings an item back, so the list can show it.
+    let onItemReturned: (MediaItem) -> Void
+    let session: SortSession
     @Binding var isImmersive: Bool
     /// Pulling down on the first item. Nil turns it off.
     var onRefresh: (() -> Void)? = nil
@@ -32,7 +36,6 @@ struct MediaStage<Header: View>: View {
     @State private var zoomed = false
     @State private var pinching = false
     @State private var favoriteOverrides: [String: Bool] = [:]
-    @State private var isBusy = false
     @State private var toast: Toast?
     @State private var errorMessage: String?
     @State private var showAlbumPicker = false
@@ -56,7 +59,8 @@ struct MediaStage<Header: View>: View {
         ViewerSwipe.Limits(
             hasNext: index.map { $0 < items.count - 1 } ?? false,
             hasPrevious: index.map { $0 > 0 } ?? false,
-            canTrash: !isReadOnly,
+            canTrash: !isReadOnly && !session.isChanging,
+            canUndo: session.canUndo,
             canRefresh: onRefresh != nil
         )
     }
@@ -71,6 +75,9 @@ struct MediaStage<Header: View>: View {
                         .ignoresSafeArea()
                 } else {
                     empty
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .contentShape(Rectangle())
+                        .simultaneousGesture(stageDrag(size: geo.size))
                 }
 
                 if onRefresh != nil, index == 0, drag.height > 0, drag.height > abs(drag.width) {
@@ -95,11 +102,6 @@ struct MediaStage<Header: View>: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                     .padding(12)
                     .accessibilityLabel("Exit full screen")
-                }
-
-                if isBusy {
-                    Color.black.opacity(0.4).ignoresSafeArea()
-                    ProgressView().tint(Palette.lime)
                 }
 
                 if let toast {
@@ -196,7 +198,8 @@ struct MediaStage<Header: View>: View {
             ZoomableMedia(contentSize: item.pixelSize, isCurrent: isCurrent, isZoomed: $zoomed, isPinching: $pinching) { scale in
                 AssetImage(asset: item.asset, contentMode: .fit, pointSize: nil, longestSide: scale > 2 ? 4096 : 2400)
             }
-            .modifier(StageAccessibility(label: "Photo", value: positionText, step: step, trash: isReadOnly ? nil : trashCurrent))
+            .modifier(StageAccessibility(label: "Photo", value: positionText, step: step, trash: isReadOnly ? nil : trashCurrent,
+                                       undo: session.canUndo ? undo : nil))
         }
     }
 
@@ -207,7 +210,7 @@ struct MediaStage<Header: View>: View {
         DragGesture(minimumDistance: 12, coordinateSpace: .global)
             .updating($isDragging) { _, state, _ in state = true }
             .onChanged { value in
-                if pinching || zoomed || isBusy { dragIgnored = true }
+                if pinching || zoomed { dragIgnored = true }
                 guard !dragIgnored else {
                     settle()
                     return
@@ -229,7 +232,8 @@ struct MediaStage<Header: View>: View {
                 case .refresh:
                     settle()
                     onRefresh?()
-                case .undo, .none: settle()
+                case .undo: undo()
+                case .none: settle()
                 }
             }
     }
@@ -283,12 +287,12 @@ struct MediaStage<Header: View>: View {
                 }
             }
 
-            if let item = current {
-                actionRail(item)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-                    .padding(.trailing, 10)
-                    .padding(.bottom, MyRollTabBar.height + 88)
+            Group {
+                if let item = current { actionRail(item) } else if session.canUndo { undoButton }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+            .padding(.trailing, 10)
+            .padding(.bottom, MyRollTabBar.height + 88)
         }
     }
 
@@ -328,7 +332,15 @@ struct MediaStage<Header: View>: View {
             }
             RailButton(icon: "square.and.arrow.up", title: isPreparingShare ? "Wait…" : "Share") { share(item) }
                 .disabled(isPreparingShare)
+            undoButton
         }
+    }
+
+    private var undoButton: some View {
+        RailButton(icon: "arrow.uturn.backward", title: "Undo", action: undo)
+            .disabled(!session.canUndo)
+            .opacity(session.canUndo ? 1 : 0.45)
+            .accessibilityIdentifier("sort-undo")
     }
 
     // MARK: Move (tap = sheet, hold + slide = quick move)
@@ -425,46 +437,44 @@ struct MediaStage<Header: View>: View {
     }
 
     private func trashCurrent() {
-        guard let index, let item = current else { return }
+        guard let index, let item = current, !session.isChanging else { return }
         let next = nextID(afterRemoving: index)
         armed = .none
         withAnimation(.easeOut(duration: 0.25)) {
             drag = .zero
-            library.moveToTrash([item])
+            session.trash(item, in: library)
             currentID = next
-        }
-        toast = Toast(message: "Moved to Trash") {
-            library.restore([item])
-            currentID = item.id
         }
     }
 
+    /// The next item shows at once, while iOS saves the change.
     private func move(to album: MediaAlbum) {
-        guard let index, let item = current else { return }
+        guard let index, let item = current, !session.isChanging else { return }
         let source = sourceAlbum
         let leavesList = source?.isEditable == true && source?.id != album.id
-        isBusy = true
+        if leavesList || index < items.count - 1 { show(nextID(afterRemoving: index)) }
         Task {
-            defer { isBusy = false }
             do {
-                let record = try await library.move([item], from: source, to: album)
-                if leavesList {
-                    let next = nextID(afterRemoving: index)
-                    show(next)
-                    onItemRemoved(item)
-                }
-                toast = Toast(message: "Moved to \(album.title)") {
-                    Task {
-                        do {
-                            try await library.undoMove(record)
-                            toast = Toast(message: "Move undone")
-                        } catch {
-                            errorMessage = "Couldn't undo the move. \(error.localizedDescription)"
-                        }
-                    }
+                let changed = try await session.move(item, from: source, to: album, in: library)
+                if leavesList { onItemRemoved(item) }
+                toast = Toast(message: changed ? "Moved to \(album.title)" : "Already in \(album.title)")
+            } catch {
+                show(item.id)
+                errorMessage = "Move canceled. The item wasn't changed. \(error.localizedDescription)"
+            }
+        }
+    }
+
+    private func undo() {
+        settle()
+        guard session.canUndo else { return }
+        Task {
+            do {
+                try await session.undo(in: library) { item in
+                    withAnimation(.easeOut(duration: 0.25)) { onItemReturned(item) }
                 }
             } catch {
-                errorMessage = "Move canceled. The item wasn't changed. \(error.localizedDescription)"
+                errorMessage = "Couldn't undo the move. \(error.localizedDescription)"
             }
         }
     }

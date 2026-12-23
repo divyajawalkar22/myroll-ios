@@ -69,3 +69,15 @@ final class ViewerZoomTests: XCTestCase {
         XCTAssertEqual(ViewerZoom.clamped(far, scale: 1, content: landscape, in: screen), .zero)
     }
 }
+
+final class UndoHistoryTests: XCTestCase {
+    func testKeepsTheLastTenAndGivesBackTheNewestFirst() {
+        var history = UndoHistory<Int>()
+        XCTAssertNil(history.takeLast())
+        for change in 1...12 { history.add(change) }
+        XCTAssertEqual(history.changes, Array(3...12))
+        XCTAssertEqual(history.takeLast(), 12)
+        XCTAssertEqual(history.takeLast(), 11)
+        XCTAssertEqual(history.changes.count, 8)
+    }
+}

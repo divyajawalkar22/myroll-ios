@@ -8,6 +8,7 @@ struct StageAccessibility: ViewModifier {
     /// Next (1) or previous (-1).
     let step: (Int) -> Void
     let trash: (() -> Void)?
+    let undo: (() -> Void)?
 
     func body(content: Content) -> some View {
         content
@@ -24,6 +25,7 @@ struct StageAccessibility: ViewModifier {
             }
             .accessibilityActions {
                 if let trash { Button("Move to Trash", action: trash) }
+                if let undo { Button("Undo", action: undo) }
             }
     }
 }

@@ -17,6 +17,8 @@ struct SortView: View {
     @State private var albumContents: AlbumContents?
     @State private var currentID: String?
     @State private var immersive = false
+    /// Brought back by undo, but not in the list yet: albums are read again in the background.
+    @State private var returningID: String?
 
     private var filter: MediaFilter { MediaFilter(rawValue: filterRaw) ?? .all }
     private var order: MediaSortOrder { MediaSortOrder(rawValue: orderRaw) ?? .newest }
@@ -70,6 +72,8 @@ struct SortView: View {
                     items: items,
                     currentID: $currentID,
                     sourceAlbum: scopeAlbum,
+                    onItemReturned: bringBack,
+                    session: router.sortSession,
                     isImmersive: $immersive,
                     onRefresh: pullToRefresh,
                     empty: emptyState
@@ -114,7 +118,30 @@ struct SortView: View {
         }
     }
 
+    /// Shows an item that undo brought back, in the current list if it belongs there.
+    private func bringBack(_ item: MediaItem) {
+        if list(scope: router.sortScope, filter: filter, order: order, seed: shuffleSeed).contains(where: { $0.id == item.id }) {
+            currentID = item.id
+            return
+        }
+        returningID = item.id
+        Task {
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            guard returningID == item.id else { return }
+            // It belongs to another album or filter, so widen to the whole library.
+            returningID = nil
+            router.sortScope = .all
+            filterRaw = MediaFilter.all.rawValue
+            currentID = item.id
+        }
+    }
+
     private func ensureCurrent(_ items: [MediaItem]) {
+        if let id = returningID, items.contains(where: { $0.id == id }) {
+            returningID = nil
+            currentID = id
+            return
+        }
         if let currentID, items.contains(where: { $0.id == currentID }) { return }
         currentID = items.first { $0.id == lastSortedID }?.id ?? items.first?.id
     }

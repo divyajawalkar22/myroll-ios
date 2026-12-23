@@ -341,13 +341,13 @@ The app uses sample photos in onboarding, the photo access screen and the Pro pa
 |---|---|---|---|---|
 | Browse, zoom, full screen | SwiftUI gestures | Same | ✅ | Zoom to 8×. VoiceOver users go through items and trash them with its own actions |
 | Swipe left to Trash | Same gesture | Adapted | ✅ | See Trash below |
-| Swipe right to undo | Same gesture | Same | ✗ | Must ignore the left edge |
+| Swipe right to undo | Same gesture | Same | ✅ | Ignores both edges, like Android. Also a button under Share |
 | Session recap, action stamps | SwiftUI | Same | ✗ | |
 | All, Photos, Videos; Newest, Oldest | Same | Same | ✅ | |
 | Largest, Smallest | Cached file sizes | Adapted | ✗ | Sizes are read once in the background, because reading them live is slow. iOS 27 has a public size value (`dataSize`), which can be unknown. On older versions use only public methods, never a hidden key (rule 2.5.1). This must be proven early |
 | Shuffle | Same maths | Same | ✅ | |
 | Favorite | Photos app favorite | Same | ✅ | Also shows in Apple Photos |
-| Move to album | Add to the album | Adapted | ◐ | A photo stays in the main library and can be in several albums. Fix the undo bug in section 5. Android then shows the next photo; iOS should too |
+| Move to album | Add to the album | Adapted | ✅ | A photo stays in the main library and can be in several albums. The next photo shows at once |
 | Hold Move for recent albums | Same gesture | Same | ✅ | |
 | Share | Share sheet | Same | ◐ | Live Photos are shared as a still today; share the moving version too |
 | Reels-style video player | AVPlayer | Same | ◐ | iOS still has the old controls. New design (`A/core/ui/media/VideoPlayer.kt`, `VideoSeekBar.kt`): no buttons while playing, only a thin lime line. Starts on tap, stops at the end. Tap pauses; double-tap or pinch zooms. Hold plays at 2×, and sliding up 56 pt locks it ("2× locked" pill at the top). Dragging the line hides the caption and shows a small picture and time; a tap on it jumps there. The line is 3 pt playing, 5 pt paused, 7 pt dragging, with a 48 pt touch area |

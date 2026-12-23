@@ -10,6 +10,7 @@ struct ViewerScreen: View {
     @State private var currentID: String?
     @State private var removedIDs: Set<String> = []
     @State private var immersive = false
+    @State private var session = SortSession()
     @State private var edgeOffset: CGFloat = 0
 
     init(request: ViewerRequest) {
@@ -28,6 +29,11 @@ struct ViewerScreen: View {
             currentID: $currentID,
             sourceAlbum: request.sourceAlbum,
             onItemRemoved: { removedIDs.insert($0.id) },
+            onItemReturned: {
+                removedIDs.remove($0.id)
+                currentID = $0.id
+            },
+            session: session,
             isImmersive: $immersive
         ) {
             header(list)
@@ -51,7 +57,8 @@ struct ViewerScreen: View {
                 )
         }
         .onChange(of: list.isEmpty) {
-            if list.isEmpty { dismiss() }
+            // Stays open when the last item can still be brought back.
+            if list.isEmpty && !session.canUndo { dismiss() }
         }
     }
 
