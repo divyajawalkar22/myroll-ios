@@ -227,7 +227,7 @@ final class VideoPlayback {
 }
 
 /// How MyRoll shares the phone's sound. It never changes the volume.
-private enum StageAudio {
+enum StageAudio {
     /// Changing the sound setup can take a moment, so it stays off the main thread.
     private static let queue = DispatchQueue(label: "com.myroll.stage-audio")
 

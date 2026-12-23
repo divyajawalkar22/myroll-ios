@@ -45,6 +45,7 @@ struct MediaStage<Header: View>: View {
     @State private var showAlbumPicker = false
     @State private var tagItem: MediaItem?
     @State private var detailsItem: MediaItem?
+    @State private var editItem: MediaItem?
     @State private var shareItem: ShareItem?
     @State private var isPreparingShare = false
     @State private var palette = MovePaletteState()
@@ -63,7 +64,7 @@ struct MediaStage<Header: View>: View {
 
     private func isFavorite(_ item: MediaItem) -> Bool { favoriteOverrides[item.id] ?? item.isFavorite }
 
-    private var hasSheet: Bool { showAlbumPicker || tagItem != nil || detailsItem != nil || shareItem != nil }
+    private var hasSheet: Bool { showAlbumPicker || tagItem != nil || detailsItem != nil || editItem != nil || shareItem != nil }
 
     private var limits: ViewerSwipe.Limits {
         ViewerSwipe.Limits(
@@ -84,6 +85,9 @@ struct MediaStage<Header: View>: View {
             }
             .sheet(item: $tagItem) { TagEditorSheet(item: $0) }
             .sheet(item: $detailsItem) { MediaDetailsSheet(item: $0) }
+            .fullScreenCover(item: $editItem) { item in
+                MediaEditor(item: item, album: sourceAlbum) { session.show($0) }
+            }
             .sheet(item: $shareItem) { item in
                 ShareSheet(items: item.contents).ignoresSafeArea()
             }
@@ -345,7 +349,7 @@ struct MediaStage<Header: View>: View {
     }
 
     private func caption(_ item: MediaItem) -> some View {
-        MediaCaption(item: item) { detailsItem = item }
+        MediaCaption(item: item, onOpen: { detailsItem = item }, onEdit: { editItem = item })
             .padding(.leading, 12)
             .padding(.trailing, 92)
             .padding(.bottom, 8)

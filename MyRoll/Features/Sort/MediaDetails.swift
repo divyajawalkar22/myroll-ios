@@ -5,6 +5,7 @@ import SwiftUI
 struct MediaCaption: View {
     let item: MediaItem
     let onOpen: () -> Void
+    let onEdit: () -> Void
     @Environment(PhotoLibrary.self) private var library
 
     var body: some View {
@@ -14,6 +15,7 @@ struct MediaCaption: View {
             Text(taken?.day ?? library.displayName(of: item))
                 .scaledFont(16, weight: .heavy)
                 .lineLimit(1)
+                .padding(.trailing, 48)
             HStack(spacing: 4) {
                 Text(line).scaledFont(11).lineLimit(1)
                 Image(systemName: "chevron.right").scaledFont(9, weight: .semibold)
@@ -31,6 +33,18 @@ struct MediaCaption: View {
         .accessibilityAddTraits(.isButton)
         .accessibilityHint("Opens the details")
         .accessibilityIdentifier("sort-caption")
+        .overlay(alignment: .topTrailing) {
+            Text("Edit")
+                .scaledFont(13, weight: .semibold)
+                .foregroundStyle(Palette.lime)
+                .shadow(color: .black.opacity(0.6), radius: 3)
+                .padding(.horizontal, 13)
+                .padding(.vertical, 8)
+                .contentShape(Rectangle())
+                .onTapGesture(perform: onEdit)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityIdentifier("sort-edit")
+        }
     }
 }
 

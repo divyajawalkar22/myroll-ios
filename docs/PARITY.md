@@ -404,10 +404,10 @@ The app uses sample photos in onboarding, the photo access screen and the Pro pa
 
 | Android feature | iOS equivalent | Status | iOS today | Notes |
 |---|---|---|---|---|
-| Photo editor | Core Image / Metal | Same | ✗ | Same formulas, so results match |
-| Save a copy | New photo | Same | ✗ | |
-| Replace original | PhotoKit edit | Adapted | ✗ | **Better than Android:** Apple keeps the original and it can be reverted. Apple asks the user to confirm each edit. Reword "can't be undone". Keep date and location. Offer only Save a copy when Live Photo motion would be lost |
-| Video trim, rotate, mute | AVFoundation | Same | ✗ | |
+| Photo editor | Core Image / Metal | Same | ✅ | Same formulas, so results match |
+| Save a copy | New photo | Same | ✅ | Full size (Android stops at 16 megapixels). Keeps date, place and camera details |
+| Replace original | PhotoKit edit | Adapted | ✅ | **Better than Android:** Apple keeps the original and it can be reverted. Apple asks the user to confirm each edit. Reword "can't be undone". Keep date and location. Offer only Save a copy when Live Photo motion would be lost |
+| Video trim, rotate, mute | AVFoundation | Same | ✅ | Copied without quality loss where the video allows it |
 | Camera photo and video | AVFoundation | Same | ✗ | Cannot be tested in a simulator |
 | Manual controls, white balance, stamp, frame lines | AVFoundation, Metal | Same | ✗ | Limits differ by iPhone |
 | Zoom .5×, 1×, 2×, 5× | Lenses on that iPhone | Adapted | ✗ | Shows only what the phone has |
