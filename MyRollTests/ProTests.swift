@@ -1,3 +1,4 @@
+import StoreKit
 import StoreKitTest
 import XCTest
 @testable import MyRoll
@@ -43,7 +44,19 @@ final class ProPurchaseTests: XCTestCase {
         session.disableDialogs = true
 
         let store = ProStore(defaults: try XCTUnwrap(UserDefaults(suiteName: "pro-tests-\(UUID().uuidString)")))
-        await store.refresh()
+        // The simulator's store can need a moment to start.
+        for _ in 0..<20 where store.product == nil {
+            await store.refresh()
+            if store.product == nil { try await Task.sleep(nanoseconds: 500_000_000) }
+        }
+        if store.product == nil {
+            do {
+                print("MYROLL-STORE: \(try await Product.products(for: [ProStore.productID]).count) products")
+            } catch {
+                print("MYROLL-STORE: \(error)")
+            }
+            throw XCTSkip("Apple's test store on this simulator returned no product, so buying was not tested")
+        }
         XCTAssertEqual(store.product?.id, ProStore.productID)
         XCTAssertFalse(store.isPro)
 

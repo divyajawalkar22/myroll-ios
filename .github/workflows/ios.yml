@@ -42,6 +42,7 @@ jobs:
           xcrun simctl boot "$UDID"
 
       - name: Build app and tests
+        id: build
         run: |
           set -o pipefail
           # Sample photos are slow to add on a fresh simulator, so that happens beside the build.
@@ -57,15 +58,19 @@ jobs:
         run: |
           set -o pipefail
           $XCB -destination "id=${{ steps.sim.outputs.udid }}" test-without-building -only-testing:MyRollTests \
-            | tee -a xcodebuild.log | grep -E "error:|Test Case .* (passed|failed)|\*\* TEST" || true
+            | tee -a xcodebuild.log | grep -E "error:|MYROLL-STORE|skipped|Test Case .* (passed|failed)|\*\* TEST" || true
           grep -q "\*\* TEST EXECUTE SUCCEEDED \*\*" xcodebuild.log
 
+      # The next two steps also run when a unit test failed, so one build shows every problem.
       - name: Screenshot permission screen
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           chmod +x scripts/ci-screenshots.sh
           scripts/ci-screenshots.sh before "${{ steps.sim.outputs.udid }}" build/Build/Products/Debug-iphonesimulator/MyRoll.app
 
       - name: Grant photo access (UI test)
+        id: uitests
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           set -o pipefail
           $XCB -destination "id=${{ steps.sim.outputs.udid }}" test-without-building -only-testing:MyRollUITests \
@@ -84,7 +89,7 @@ jobs:
           find activity/xcode -type d -name simctl_diagnostics -prune -exec rm -rf {} + || true
 
       - name: Save the UI tests' pictures
-        if: success()
+        if: ${{ !cancelled() && steps.uitests.outcome == 'success' }}
         run: |
           mkdir -p screenshots
           xcrun xcresulttool export attachments --path UITests.xcresult --output-path pictures
