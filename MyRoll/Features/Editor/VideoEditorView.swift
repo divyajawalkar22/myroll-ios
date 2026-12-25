@@ -242,7 +242,7 @@ struct VideoEditorView: View {
         } else if let error = model.errorMessage {
             Text(error).scaledFont(11).foregroundStyle(Palette.error).lineLimit(3)
         } else {
-            Color.clear
+            Color.clear.frame(height: 44)
         }
     }
 }

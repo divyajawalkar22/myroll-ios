@@ -42,9 +42,12 @@ final class ScreensUITests: XCTestCase {
         // A tap above the sheet closes it.
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
 
+        XCTAssertTrue(app.buttons["Previous month"].waitForNonExistence(timeout: 20), "The calendar should close")
         let field = app.textFields["search-field"]
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.tap()
+        // A stalling simulator can open the keyboard late and close it again.
+        if !app.keyboards.firstMatch.waitForExistence(timeout: 15) { field.tap() }
         field.typeText("IMG")
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'PHOTOS'")).firstMatch.waitForExistence(timeout: 20))
         picture("search-results")
@@ -109,6 +112,7 @@ final class ScreensUITests: XCTestCase {
         picture("albums-stack")
         full.tap()
         XCTAssertTrue(app.buttons["Sort this album"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Trips"].firstMatch.isHittable, "The album's name should be on screen")
         picture("album-open")
     }
 

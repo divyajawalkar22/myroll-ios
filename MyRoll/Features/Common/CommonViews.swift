@@ -251,6 +251,8 @@ struct MediaLibraryScreen: View {
     @Environment(AppRouter.self) private var router
     @State private var viewer: ViewerRequest?
     @State private var selection: Set<String> = []
+    /// The big title has scrolled away, so the bar shows a small one.
+    @State private var titleIsAway = false
     @State private var showAlbumPicker = false
     @State private var confirmDelete = false
     @State private var shareItem: ShareItem?
@@ -269,9 +271,24 @@ struct MediaLibraryScreen: View {
         let list = visibleItems
         ScrollView {
             VStack(alignment: .leading, spacing: 4) {
+                if largeTitle {
+                    Text(title)
+                        .scaledFont(34, weight: .black)
+                        .kerning(-1)
+                        .lineLimit(2)
+                        .accessibilityAddTraits(.isHeader)
+                        .background {
+                            GeometryReader { geo in
+                                let isAway = geo.frame(in: .scrollView).maxY < 12
+                                Color.clear.onChange(of: isAway, initial: true) {
+                                    withAnimation(.easeOut(duration: 0.18)) { titleIsAway = isAway }
+                                }
+                            }
+                        }
+                }
                 if let subtitle {
                     Text(selection.isEmpty ? subtitle : "Tap items to select")
-                        .scaledFont(12)
+                        .scaledFont(largeTitle ? 14 : 12)
                         .foregroundStyle(selection.isEmpty ? Palette.muted : Palette.lime)
                 }
                 if isTrash {
@@ -307,8 +324,8 @@ struct MediaLibraryScreen: View {
         }
         .scrollIndicators(.hidden)
         .background(Palette.ink)
-        .navigationTitle(selection.isEmpty ? title : "\(selection.count) selected")
-        .navigationBarTitleDisplayMode(largeTitle && selection.isEmpty ? .large : .inline)
+        .navigationTitle(!selection.isEmpty ? "\(selection.count) selected" : largeTitle && !titleIsAway ? "" : title)
+        .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !selection.isEmpty {
                 SelectionActionBar(

@@ -52,7 +52,8 @@ final class SortEditingUITests: XCTestCase {
             .press(forDuration: 0.1, thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.5)))
         picture("adjust")
         app.buttons["editor-filters"].tap()
-        app.buttons["Noir"].tap()
+        // Noir is further along the row, outside the screen.
+        app.buttons["Mono"].tap()
         picture("filters")
         app.buttons["editor-markup"].tap()
         app.buttons["Volt ink"].tap()

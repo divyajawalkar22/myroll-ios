@@ -13,10 +13,6 @@ struct MyRollApp: App {
         navBar.backgroundColor = UIColor(Palette.ink)
         navBar.shadowColor = .clear
         navBar.titleTextAttributes = [.foregroundColor: UIColor(Palette.softWhite)]
-        navBar.largeTitleTextAttributes = [
-            .foregroundColor: UIColor(Palette.softWhite),
-            .font: UIFontMetrics(forTextStyle: .largeTitle).scaledFont(for: .systemFont(ofSize: 34, weight: .black), maximumPointSize: 44),
-        ]
         UINavigationBar.appearance().standardAppearance = navBar
         UINavigationBar.appearance().scrollEdgeAppearance = navBar
         UINavigationBar.appearance().compactAppearance = navBar
