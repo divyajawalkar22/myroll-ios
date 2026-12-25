@@ -5,6 +5,11 @@ on:
     branches: [main, ios-initial-build]
   pull_request:
   workflow_dispatch:
+    inputs:
+      store_pictures:
+        description: Only take the App Store pictures
+        type: boolean
+        default: false
 
 concurrency:
   group: ios-${{ github.ref }}
@@ -13,6 +18,7 @@ concurrency:
 jobs:
   build:
     name: Build, test and screenshot
+    if: ${{ !inputs.store_pictures }}
     runs-on: xcode-27
     timeout-minutes: 50
     env:
@@ -123,6 +129,7 @@ jobs:
   # Runs beside the tests, so neither waits for the other.
   phone-app:
     name: Phone app
+    if: ${{ !inputs.store_pictures }}
     runs-on: xcode-27
     timeout-minutes: 30
     steps:
@@ -177,4 +184,36 @@ jobs:
         with:
           name: phone-build-log
           path: device-build.log
+          if-no-files-found: ignore
+
+  # Started by hand only. See docs/app-store/SCREENSHOTS.md.
+  store-pictures:
+    name: App Store pictures (${{ matrix.size }})
+    if: ${{ inputs.store_pictures }}
+    runs-on: xcode-27
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        size: [medium, large]
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Select Xcode 27.2
+        run: sudo xcode-select -s /Applications/Xcode_27.2.app
+
+      - name: Generate Xcode project
+        run: brew install xcodegen && xcodegen generate
+
+      - name: Take the pictures
+        run: bash scripts/store-pictures.sh ${{ matrix.size }}
+
+      - name: Upload the pictures
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: store-pictures-${{ matrix.size }}
+          path: |
+            screenshots/
+            store-pictures.log
           if-no-files-found: ignore
