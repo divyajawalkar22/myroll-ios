@@ -22,6 +22,7 @@ struct YouView: View {
     @Environment(PhotoLibrary.self) private var library
     @Environment(MetadataStore.self) private var metadata
     @Environment(AppRouter.self) private var router
+    @Environment(ProStore.self) private var pro
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("profileName") private var profileName = ""
     @State private var shelf = Shelf.favorites
@@ -211,7 +212,7 @@ struct YouView: View {
             if tagged.isEmpty {
                 empty("No tags yet", "Tap the tag button while sorting to label a photo.")
             } else {
-                thumbnails(tagged) { viewer = ViewerRequest(items: tagged, startID: $0.id, title: "Tagged") }
+                thumbnails(tagged) { item in pro.run(.tags) { viewer = ViewerRequest(items: tagged, startID: item.id, title: "Tagged") } }
             }
         case .trash:
             let items = library.trashedItems
@@ -309,6 +310,7 @@ private struct StorageBar: View {
 
 struct SettingsView: View {
     @Environment(PhotoLibrary.self) private var library
+    @Environment(ProStore.self) private var pro
     @AppStorage("hasSeenOnboarding") private var hasSeenOnboarding = true
 
     private var accessLabel: String {
@@ -328,6 +330,20 @@ struct SettingsView: View {
                     .scaledFont(13)
                     .foregroundStyle(Palette.muted)
                     .padding(.bottom, 6)
+                SettingsRow(icon: "star.fill", title: "MyRoll Pro", subtitle: pro.isPro ? "Unlocked. Thank you!" : "Unlock everything. Pay once.") {
+                    if !pro.isPro { pro.open(.page) }
+                }
+                if ProStore.hasTestSwitch {
+                    Toggle(isOn: Binding(get: { pro.isTestPro }, set: { pro.setTestPro($0) })) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Pro (test build)").scaledFont(14, weight: .semibold)
+                            Text("Turn Pro on or off to check both. Not in the store app.").scaledFont(11).foregroundStyle(Palette.muted)
+                        }
+                    }
+                    .tint(Palette.lime)
+                    .padding(16)
+                    .background(Palette.panel, in: RoundedRectangle(cornerRadius: 17))
+                }
                 SettingsRow(icon: "photo.on.rectangle", title: "Photo access", subtitle: accessLabel) {
                     if library.access == .limited {
                         library.presentLimitedPicker()

@@ -426,10 +426,10 @@ The app uses sample photos in onboarding, the photo access screen and the Pro pa
 | Daily notification | Scheduled in advance | Adapted | ✗ | iOS does not promise daily background work. Content is prepared each time the app opens |
 | Hidden text on the lock screen | iOS "Show Previews" setting | Adapted | ✗ | The user controls this. Wording stays private by default |
 | Receive shared photos | Share Extension | Adapted | ✗ | Needs an App Group. It only saves the items: Apple rule 4.4 bans purchases and marketing inside extensions |
-| MyRoll Pro, lifetime | StoreKit 2 one-time purchase | Same | ✗ | |
-| Restore purchase | Restore button | Same | ✗ | Required by Apple |
+| MyRoll Pro, lifetime | StoreKit 2 one-time purchase | Same | ✅ | Real purchases need the Apple Developer account. The story uses the photos already in the app, and shows the editor instead of favorites |
+| Restore purchase | Restore button | Same | ✅ | Required by Apple |
 | Launch price with an end date | Scheduled price change | Adapted | ✗ | A lower price first, then the regular price |
-| Test Pro switch | A separate Beta build | Adapted | ✗ | The phone test app is a Release build, so a Debug-only switch would leave Pro features untestable. An automatic check proves the App Store build has no switch |
+| Test Pro switch | A separate Beta build | Adapted | ✅ | The phone test app is a Release build, so a Debug-only switch would leave Pro features untestable. An automatic check proves the App Store build has no switch |
 
 ---
 

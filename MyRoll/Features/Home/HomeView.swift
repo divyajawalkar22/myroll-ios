@@ -14,6 +14,7 @@ struct HomeView: View {
     @Environment(PhotoLibrary.self) private var library
     @Environment(MetadataStore.self) private var metadata
     @Environment(AppRouter.self) private var router
+    @Environment(ProStore.self) private var pro
     @State private var model = HomeModel()
     @State private var review = GalleryReview()
     @State private var viewer: ViewerRequest?
@@ -36,11 +37,12 @@ struct HomeView: View {
                     } else {
                         circles
                         if let content = model.content {
-                            RollStatsCard(perDay: content.perDay) { path.append(HomeRoute.day($0)) }
+                            RollStatsCard(perDay: content.perDay) { openDay($0) }
                                 .padding(.horizontal, 16)
                             memoriesSection(content.memories)
                         }
-                        CleanupSection(review: review, seed: seed) { path.append($0) }
+                        CleanupSection(review: review, seed: seed) { route in pro.run(.cleanup) { path.append(route) } }
+                        GetProCard()
                         recentSection
                     }
                     trashCard
@@ -127,7 +129,7 @@ struct HomeView: View {
             .accessibilityAddTraits(.isHeader)
             .frame(maxWidth: .infinity, minHeight: 44)
             .overlay(alignment: .trailing) {
-                Button { router.selectedTab = .search } label: {
+                Button { pro.run(.search) { router.selectedTab = .search } } label: {
                     Image(systemName: "magnifyingglass")
                         .scaledFont(17, weight: .medium)
                         .foregroundStyle(Palette.softWhite)
@@ -153,8 +155,10 @@ struct HomeView: View {
                 ContinueCircle()
                 if let memory = model.content?.memories.first {
                     StoryCircle(label: "Memory", item: item(memory.coverID), hasNews: seenMemoryDay != Self.today) {
-                        seenMemoryDay = Self.today
-                        open(memory)
+                        pro.run(.memories) {
+                            seenMemoryDay = Self.today
+                            open(memory)
+                        }
                     }
                 }
                 if let favorite = library.favorites.first {
@@ -164,8 +168,8 @@ struct HomeView: View {
                     }
                 }
                 StoryCircle(label: "Today", item: item(model.content?.todayCoverID), icon: "clock", hasNews: hasNewToday) {
-                    seenToday = max(seenToday, model.content?.latestToday ?? 0)
-                    path.append(HomeRoute.day(Date()))
+                    if pro.isPro { seenToday = max(seenToday, model.content?.latestToday ?? 0) }
+                    openDay(Date())
                 }
             }
             .padding(.horizontal, 16)
@@ -192,6 +196,8 @@ struct HomeView: View {
 
     // MARK: Memories
 
+    private func openDay(_ day: Date) { pro.run(.memories) { path.append(HomeRoute.day(day)) } }
+
     /// Opens the memory's photo in the viewer, kept inside that memory's photos.
     private func open(_ memory: HomeMemory) {
         let route: HomeRoute
@@ -214,7 +220,10 @@ struct HomeView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(spacing: 10) {
                         ForEach(memories) { memory in
-                            MemoryCard(memory: memory, cover: item(memory.coverID)) { open(memory) }
+                            MemoryCard(memory: memory, cover: item(memory.coverID)) {
+                                // Favorites are free.
+                                if memory.target == .favorites { open(memory) } else { pro.run(.memories) { open(memory) } }
+                            }
                         }
                     }
                     .padding(.horizontal, 16)

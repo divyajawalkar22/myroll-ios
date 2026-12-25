@@ -4,6 +4,7 @@ import SwiftUI
 struct RootView: View {
     @Environment(PhotoLibrary.self) private var library
     @Environment(MetadataStore.self) private var metadata
+    @Environment(ProStore.self) private var pro
     @AppStorage("hasSeenOnboarding") private var hasSeenOnboarding = false
     @AppStorage("hasLaunchedBefore") private var hasLaunchedBefore = false
     @Environment(\.scenePhase) private var scenePhase
@@ -32,14 +33,18 @@ struct RootView: View {
                     .transition(.opacity)
             } else {
                 MainTabView()
+                    .proScreens()
                     .transition(.opacity)
             }
         }
         .foregroundStyle(Palette.softWhite)
         .onChange(of: scenePhase) {
             // The user may have changed photo access in iOS Settings.
-            if scenePhase == .active { library.refreshAccessStatus() }
+            guard scenePhase == .active else { return }
+            library.refreshAccessStatus()
+            Task { await pro.refresh() }
         }
+        .task { await pro.refresh() }
         .task(id: library.revision) { await identity.sync(library: library, metadata: metadata) }
     }
 }

@@ -26,6 +26,7 @@ struct MediaStage<Header: View>: View {
     @ViewBuilder var header: () -> Header
 
     @Environment(PhotoLibrary.self) private var library
+    @Environment(ProStore.self) private var pro
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
 
@@ -349,7 +350,7 @@ struct MediaStage<Header: View>: View {
     }
 
     private func caption(_ item: MediaItem) -> some View {
-        MediaCaption(item: item, onOpen: { detailsItem = item }, onEdit: { editItem = item })
+        MediaCaption(item: item, onOpen: { detailsItem = item }, onEdit: { pro.run(.editor) { editItem = item } })
             .padding(.leading, 12)
             .padding(.trailing, 92)
             .padding(.bottom, 8)
@@ -362,7 +363,7 @@ struct MediaStage<Header: View>: View {
                 RailButton(icon: favorite ? "heart.fill" : "heart", title: "Favorite",
                            tint: favorite ? Palette.heart : Palette.softWhite) { toggleFavorite(item) }
             }
-            RailButton(icon: "tag", title: "Tag") { tagItem = item }
+            RailButton(icon: "tag", title: "Tag") { pro.run(.tags) { tagItem = item } }
             if !isReadOnly {
                 moveButton
             }
@@ -435,12 +436,12 @@ struct MediaStage<Header: View>: View {
                     withAnimation { palette = MovePaletteState() }
                     if wasShown {
                         if target == "all" {
-                            showAlbumPicker = true
+                            pro.run(.albums) { showAlbumPicker = true }
                         } else if let target, let album = library.album(withID: target) {
-                            move(to: album)
+                            pro.run(.albums) { move(to: album) }
                         }
                     } else if moved < 10 {
-                        showAlbumPicker = true
+                        pro.run(.albums) { showAlbumPicker = true }
                     }
                 }
         )
@@ -448,7 +449,7 @@ struct MediaStage<Header: View>: View {
         .accessibilityLabel("Move")
         .accessibilityHint("Opens the album list. Press and hold for recent albums.")
         .accessibilityAddTraits(.isButton)
-        .accessibilityAction { showAlbumPicker = true }
+        .accessibilityAction { pro.run(.albums) { showAlbumPicker = true } }
     }
 
     // MARK: Actions

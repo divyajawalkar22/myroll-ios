@@ -9,6 +9,7 @@ struct AlbumsView: View {
     @Environment(PhotoLibrary.self) private var library
     @Environment(MetadataStore.self) private var metadata
     @Environment(AppRouter.self) private var router
+    @Environment(ProStore.self) private var pro
     @AppStorage("albumColumns") private var columns = 2
     @AppStorage("albumsAsGrid") private var asGrid = true
     @AppStorage("photoColumns") private var photoColumns = 4
@@ -60,7 +61,7 @@ struct AlbumsView: View {
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
                 if library.canUseAlbums {
-                    Button { showCreate = true } label: { roundIcon("plus") }
+                    Button { pro.run(.albums) { showCreate = true } } label: { roundIcon("plus") }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Create album")
                 }
@@ -149,13 +150,13 @@ struct AlbumsView: View {
                 EmptyState.albumsNeedFullAccess.padding(.vertical, 30)
             } else if albums.isEmpty {
                 EmptyState(icon: "heart.fill", title: "No albums yet", message: "Create one, then move media into it.",
-                           actionTitle: "Create an album") { showCreate = true }
+                           actionTitle: "Create an album") { pro.run(.albums) { showCreate = true } }
                     .padding(.vertical, 30)
             } else {
                 if let first = albums.first { userTile(first, style: .hero).padding(.horizontal, 4).padding(.vertical, 6) }
                 tiles {
                     ForEach(albums.dropFirst()) { userTile($0, style: tileStyle) }
-                    Button { showCreate = true } label: { NewAlbumTile(style: tileStyle) }.buttonStyle(.plain)
+                    Button { pro.run(.albums) { showCreate = true } } label: { NewAlbumTile(style: tileStyle) }.buttonStyle(.plain)
                 }
             }
             iOSAlbums("Shared albums", library.sharedAlbums,

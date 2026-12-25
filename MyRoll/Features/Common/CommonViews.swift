@@ -25,11 +25,14 @@ private struct MediaViewerPresenter: ViewModifier {
     @Environment(PhotoLibrary.self) private var library
     @Environment(MetadataStore.self) private var metadata
     @Environment(AppRouter.self) private var router
+    @Environment(ProStore.self) private var pro
 
     func body(content: Content) -> some View {
         content.fullScreenCover(item: $request) { request in
             ViewerScreen(request: request)
+                .proScreens()
                 .environment(library)
+                .environment(pro)
                 .environment(metadata)
                 .environment(router)
                 .preferredColorScheme(.dark)
@@ -249,6 +252,7 @@ struct MediaLibraryScreen: View {
 
     @Environment(PhotoLibrary.self) private var library
     @Environment(AppRouter.self) private var router
+    @Environment(ProStore.self) private var pro
     @State private var viewer: ViewerRequest?
     @State private var selection: Set<String> = []
     /// The big title has scrolled away, so the bar shows a small one.
@@ -380,7 +384,7 @@ struct MediaLibraryScreen: View {
         }
         var list = [SelectionAction(title: "Share", icon: "square.and.arrow.up") { shareSelection() }]
         if canModify {
-            list.append(SelectionAction(title: "Move", icon: "folder") { showAlbumPicker = true })
+            list.append(SelectionAction(title: "Move", icon: "folder") { pro.run(.albums) { showAlbumPicker = true } })
             list.append(SelectionAction(title: "Trash", icon: "trash", isDestructive: true) { trashSelection() })
         }
         return list

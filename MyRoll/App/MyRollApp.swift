@@ -6,6 +6,7 @@ struct MyRollApp: App {
     @State private var library = PhotoLibrary()
     @State private var metadata = MetadataStore()
     @State private var router = AppRouter()
+    @State private var pro = ProStore()
 
     init() {
         let navBar = UINavigationBarAppearance()
@@ -24,6 +25,7 @@ struct MyRollApp: App {
                 .environment(library)
                 .environment(metadata)
                 .environment(router)
+                .environment(pro)
                 .preferredColorScheme(.dark)
                 .tint(Palette.lime)
                 // Above this size, fixed-height controls would cut off their text.

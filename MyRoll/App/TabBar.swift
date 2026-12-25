@@ -31,6 +31,7 @@ struct MyRollTabBar: View {
 private struct TabBarItem: View {
     let tab: AppTab
     @Environment(AppRouter.self) private var router
+    @Environment(ProStore.self) private var pro
     @State private var bounces = 0
 
     private var isSelected: Bool { router.selectedTab == tab }
@@ -38,7 +39,11 @@ private struct TabBarItem: View {
     var body: some View {
         Button {
             if !isSelected { Haptics.tick() }
-            router.tap(tab)
+            if tab == .search && !isSelected {
+                pro.run(.search) { router.tap(tab) }
+            } else {
+                router.tap(tab)
+            }
         } label: {
             icon
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -82,6 +87,7 @@ private struct SortTabButton: View {
     private static let size = CGSize(width: 60, height: MyRollTabBar.pillHeight)
 
     @Environment(AppRouter.self) private var router
+    @Environment(ProStore.self) private var pro
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @GestureState private var isTouching = false
     @State private var touchStarted = false
@@ -114,7 +120,7 @@ private struct SortTabButton: View {
             .accessibilityAction { router.tap(.sort) }
             .accessibilityActions {
                 ForEach(SortShortcut.allCases) { shortcut in
-                    Button(shortcut.title) { router.open(shortcut) }
+                    Button(shortcut.title) { choose(shortcut) }
                 }
             }
             .overlay {
@@ -202,7 +208,11 @@ private struct SortTabButton: View {
 
     private func choose(_ shortcut: SortShortcut) {
         closeMenu()
-        router.open(shortcut)
+        if shortcut == .screenshots {
+            pro.run(.cleanup) { router.open(shortcut) }
+        } else {
+            router.open(shortcut)
+        }
     }
 
     private func closeMenu() {
