@@ -8,6 +8,8 @@ enum SortScope: Hashable {
     case favorites
     /// Screenshots older than 30 days.
     case oldScreenshots
+    /// Everything taken on one day, from the Today widget.
+    case day(Date)
 }
 
 /// Something another screen asks the Sort tab to do.
@@ -17,6 +19,8 @@ enum SortRequest: Equatable {
     /// A new shuffle of what is showing, from the top (tapping Sort again).
     case shuffle
     case shortcut(SortShortcut)
+    /// Sort what was taken on this day.
+    case day(Date)
 }
 
 /// Holding the Sort button offers these, in this order. Android equivalent: `SortShortcut`.

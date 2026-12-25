@@ -18,6 +18,8 @@ struct HomeView: View {
     @State private var model = HomeModel()
     @State private var review = GalleryReview()
     @State private var viewer: ViewerRequest?
+    /// A photo tapped in a widget. It opens over the day it belongs to.
+    @State private var widgetViewer: ViewerRequest?
     @State private var seed = 0
     @State private var path = NavigationPath()
 
@@ -63,6 +65,8 @@ struct HomeView: View {
             .mediaViewer($viewer)
         }
         .tabRoot(.home, path: $path)
+        .mediaViewer($widgetViewer)
+        .onChange(of: router.homeRequest, initial: true) { openWidgetLink() }
         .onChange(of: router.retaps[.home]) { seed += 1 }
         .task(id: "\(library.revision)|\(seed)") {
             await model.load(library.items, seed: seed)
@@ -197,6 +201,16 @@ struct HomeView: View {
     // MARK: Memories
 
     private func openDay(_ day: Date) { pro.run(.memories) { path.append(HomeRoute.day(day)) } }
+
+    private func openWidgetLink() {
+        guard let link = router.homeRequest else { return }
+        router.homeRequest = nil
+        let route = HomeRoute.day(link.day)
+        path = NavigationPath([route])
+        let dayItems = items(in: route)
+        guard let id = link.photoID, dayItems.contains(where: { $0.id == id }) else { return }
+        widgetViewer = ViewerRequest(items: dayItems, startID: id, title: title(of: route))
+    }
 
     /// Opens the memory's photo in the viewer, kept inside that memory's photos.
     private func open(_ memory: HomeMemory) {

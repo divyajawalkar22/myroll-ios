@@ -158,8 +158,18 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build \
             | tee device-build.log | grep -E "error:|\*\* BUILD (SUCCEEDED|FAILED)" || true
           grep -q "\*\* BUILD SUCCEEDED \*\*" device-build.log
+          APP=build-device/Build/Products/Beta-iphoneos/MyRoll.app
+          # Without these the widgets and the share sheet entry would silently be missing.
+          test -d "$APP/PlugIns/MyRollWidgets.appex"
+          test -d "$APP/PlugIns/MyRollShare.appex"
+          # Not a real signature. It only records which App Group the app needs, so the tool
+          # that signs the app for a phone can ask Apple for it. Extensions first, then the app.
+          for part in "$APP"/PlugIns/*.appex "$APP"; do
+            codesign --force --sign - --entitlements Config/AppGroup.entitlements "$part"
+          done
+          codesign -d --entitlements - "$APP" 2>&1 | grep group.com.myroll.gallery
           mkdir -p ipa/Payload
-          cp -R build-device/Build/Products/Beta-iphoneos/MyRoll.app ipa/Payload/
+          cp -R "$APP" ipa/Payload/
           (cd ipa && zip -qry ../MyRoll-unsigned.ipa Payload)
           ls -lh MyRoll-unsigned.ipa
 
