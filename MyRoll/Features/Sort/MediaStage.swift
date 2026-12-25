@@ -13,6 +13,8 @@ struct MediaStage<Header: View>: View {
     var sourceAlbum: MediaAlbum? = nil
     /// Called after an item leaves the list (moved out of the source album).
     var onItemRemoved: (MediaItem) -> Void = { _ in }
+    /// Called with the id of an item that moved into Locked.
+    var onItemLocked: (String) -> Void = { _ in }
     /// Called when undo brings an item back, so the list can show it.
     let onItemReturned: (MediaItem) -> Void
     let session: SortSession
@@ -44,6 +46,11 @@ struct MediaStage<Header: View>: View {
     @State private var toast: Toast?
     @State private var errorMessage: String?
     @State private var showAlbumPicker = false
+    /// Locked was chosen in the album picker, which still has to close.
+    @State private var picksLocked = false
+    @State private var lockRequest: LockRequest?
+    /// Shown after locking. Remembered before, because the item is off the list by then.
+    @State private var idAfterLocking: String?
     @State private var tagItem: MediaItem?
     @State private var detailsItem: MediaItem?
     @State private var editItem: MediaItem?
@@ -81,9 +88,16 @@ struct MediaStage<Header: View>: View {
         observed
             .foregroundStyle(Palette.softWhite)
             .statusBarHidden(isImmersive)
-            .sheet(isPresented: $showAlbumPicker) {
-                AlbumPickerSheet(excluding: sourceAlbum) { album in move(to: album) }
+            .sheet(isPresented: $showAlbumPicker, onDismiss: {
+                guard picksLocked else { return }
+                picksLocked = false
+                guard let item = current else { return }
+                idAfterLocking = index.flatMap { nextID(afterRemoving: $0) }
+                lockRequest = LockRequest(items: [item])
+            }) {
+                AlbumPickerSheet(excluding: sourceAlbum, onPickLocked: { picksLocked = true }) { album in move(to: album) }
             }
+            .locksItems($lockRequest) { finishLocking($0) }
             .sheet(item: $tagItem) { TagEditorSheet(item: $0) }
             .sheet(item: $detailsItem) { MediaDetailsSheet(item: $0) }
             .fullScreenCover(item: $editItem) { item in
@@ -501,6 +515,15 @@ struct MediaStage<Header: View>: View {
                 errorMessage = "Move canceled. The item wasn't changed. \(error.localizedDescription)"
             }
         }
+    }
+
+    private func finishLocking(_ result: LockResult) {
+        if let id = result.lockedIDs.first {
+            show(idAfterLocking)
+            onItemLocked(id)
+            session.show("Locked")
+        }
+        if !result.isProblem, let message = result.message { withAnimation { toast = Toast(message: message) } }
     }
 
     private func undo() {

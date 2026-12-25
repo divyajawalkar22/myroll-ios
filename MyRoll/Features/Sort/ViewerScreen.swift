@@ -29,6 +29,7 @@ struct ViewerScreen: View {
             currentID: $currentID,
             sourceAlbum: request.sourceAlbum,
             onItemRemoved: { removedIDs.insert($0.id) },
+            onItemLocked: { removedIDs.insert($0) },
             onItemReturned: {
                 removedIDs.remove($0.id)
                 currentID = $0.id

@@ -81,6 +81,15 @@ final class MetadataStore {
         save()
     }
 
+    /// Drops everything about photos that moved into Locked.
+    func forget(_ ids: [String]) {
+        let gone = Set(ids)
+        tagsByItem = tagsByItem.filter { !gone.contains($0.key) }
+        albumCovers = albumCovers.filter { !gone.contains($0.value) }
+        if let avatarID, gone.contains(avatarID) { self.avatarID = nil }
+        save()
+    }
+
     // MARK: Tags
 
     /// Trims, limits to 32 characters and removes case-insensitive duplicates (same rules as Android).

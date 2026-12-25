@@ -10,6 +10,7 @@ struct AlbumsView: View {
     @Environment(MetadataStore.self) private var metadata
     @Environment(AppRouter.self) private var router
     @Environment(ProStore.self) private var pro
+    @Environment(LockedStore.self) private var locked
     @AppStorage("albumColumns") private var columns = 2
     @AppStorage("albumsAsGrid") private var asGrid = true
     @AppStorage("photoColumns") private var photoColumns = 4
@@ -20,6 +21,9 @@ struct AlbumsView: View {
     @State private var calendar = MediaCalendar<MediaItem>()
     @State private var viewer: ViewerRequest?
     @State private var path = NavigationPath()
+    @State private var isLockedOpen = false
+    @State private var isUnlocking = false
+    @State private var lockedProblem: String?
 
     private var albums: [MediaAlbum] { metadata.ordered(library.userAlbums) }
 
@@ -43,6 +47,18 @@ struct AlbumsView: View {
             .mediaViewer($viewer)
         }
         .tabRoot(.albums, path: $path)
+        .fullScreenCover(isPresented: $isLockedOpen) {
+            LockedAlbumView()
+                .environment(locked)
+                .environment(metadata)
+                .preferredColorScheme(.dark)
+                .tint(Palette.lime)
+        }
+        .alert("Locked", isPresented: Binding(get: { lockedProblem != nil }, set: { if !$0 { lockedProblem = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(lockedProblem ?? "")
+        }
         .task(id: mode == .photos ? library.revision : -1) {
             guard mode == .photos else { return }
             let sorted = await MediaCalendar<MediaItem>.make(library.items)
@@ -148,7 +164,9 @@ struct AlbumsView: View {
         VStack(alignment: .leading, spacing: 16) {
             if !library.canUseAlbums {
                 EmptyState.albumsNeedFullAccess.padding(.vertical, 30)
-            } else if albums.isEmpty {
+                // Locked photos stay reachable, whatever MyRoll may see in Photos.
+                if locked.hasContents { tiles { lockedTile } }
+            } else if albums.isEmpty && !locked.hasContents {
                 EmptyState(icon: "heart.fill", title: "No albums yet", message: "Create one, then move media into it.",
                            actionTitle: "Create an album") { pro.run(.albums) { showCreate = true } }
                     .padding(.vertical, 30)
@@ -156,6 +174,7 @@ struct AlbumsView: View {
                 if let first = albums.first { userTile(first, style: .hero).padding(.horizontal, 4).padding(.vertical, 6) }
                 tiles {
                     ForEach(albums.dropFirst()) { userTile($0, style: tileStyle) }
+                    lockedTile
                     Button { pro.run(.albums) { showCreate = true } } label: { NewAlbumTile(style: tileStyle) }.buttonStyle(.plain)
                 }
             }
@@ -166,6 +185,32 @@ struct AlbumsView: View {
         .padding(.horizontal, 20)
         .padding(.top, 8)
         .padding(.bottom, 24)
+    }
+
+    private var lockedTile: some View {
+        Button(action: openLocked) { LockedAlbumTile(style: asGrid ? (columns >= 3 ? .compact : .regular) : .row) }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("locked-album")
+    }
+
+    /// An empty Locked needs Pro. One with photos always opens, so nobody has to pay to get them back.
+    private func openLocked() {
+        guard locked.hasContents else { return pro.run(.locked) { unlockAndOpen() } }
+        unlockAndOpen()
+    }
+
+    private func unlockAndOpen() {
+        guard !isUnlocking else { return }
+        isUnlocking = true
+        Task {
+            let answer = await LockedAuth.ask()
+            isUnlocking = false
+            switch answer {
+            case .open: isLockedOpen = true
+            case .cancelled: break
+            case .failed(let message): lockedProblem = message
+            }
+        }
     }
 
     private var tileStyle: AlbumTile.Style { asGrid ? (columns >= 3 ? .compact : .regular) : .row }

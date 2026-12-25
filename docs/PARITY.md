@@ -118,7 +118,7 @@ Order: **Home, Search, Sort (centre, lime), Albums, You.** The default is Sort. 
 | Tag, tag suggestion, album cover | `A/data/metadata/LocalMetadataStore.kt` | Partly exists: `i/Services/MetadataStore.swift` |
 | Photo edit | `A/data/edit/PhotoEditSpec.kt` | New |
 | Review result | `A/domain/review/GalleryReviewAnalyzer.kt` | New |
-| Locked item | `A/data/locked/LockedRepository.kt` | New |
+| Locked item | `A/data/locked/LockedRepository.kt` | Exists: `i/Services/Locked/` |
 
 **Key difference:** an Android album is a folder, and a photo sits in exactly one. An iOS album is a list, and a photo can be in several.
 
@@ -130,7 +130,7 @@ Order: **Home, Search, Sort (centre, lime), Albums, You.** The default is Sort. 
 | Settings, profile, order, progress | Preferences `gallery_sort` (`A/data/preferences/UserPreferences.kt`) | UserDefaults and the JSON file |
 | Trash order | Preferences `trash_recency` | Part of MyRoll Trash |
 | Interrupted replace | Preferences `media_replace_recovery` (`A/data/media/MediaOutputRepository.kt`) | Not needed. PhotoKit saves an edit as one change and keeps the original |
-| Locked files | App folder `files/locked/` and `index.json`. **Not encrypted** | App folder. Encryption proposed, section 8 |
+| Locked files | App folder `files/locked/` and `index.json`. **Not encrypted** | `Application Support/Locked`, encrypted. One folder and one note (`item.json`) for each item, so one damaged file can't take the others with it |
 | Pro status | Preferences `myroll_billing` | Read from StoreKit each time |
 | Camera settings | Preferences `myroll_camera` | UserDefaults |
 | Notification choice | Preferences `myroll_notifications` | UserDefaults |
@@ -199,7 +199,7 @@ Android copies first, checks, deletes the original, then settles anything interr
 5. **After a crash:** settle unfinished items on the next launch.
 6. **Unlocking:** create the new library item and confirm it before removing the private copy.
 7. **Key:** kept in Keychain, readable while the phone is unlocked, and able to move to a new iPhone. It is not tied to the passcode or to the current Face ID setup, because either could destroy it. Face ID or the passcode still guards the screen.
-8. **Backup:** the encrypted files are included in backups. Apple moves this kind of key to a new iPhone only with **encrypted** backups. Users must be told.
+8. **Backup:** the encrypted files are included in backups. Apple moves this kind of key to a new iPhone with **encrypted computer** backups. Apple's [iCloud Backup page](https://support.apple.com/guide/security/security-of-icloud-backup-sec2c21e7f49/web) says that keychain can be restored only to the same device, so the app tells users not to count on iCloud Backup.
 9. **If the key is missing:** show a clear error and never delete the files.
 10. **Before the first lock:** warn that deleting MyRoll deletes these photos. Offer "Unlock all".
 
@@ -379,7 +379,7 @@ The app uses sample photos in onboarding, the photo access screen and the Pro pa
 | Albums from folders | Apple Photos albums | Adapted | ✅ | |
 | Create album | PhotoKit | Same | ✅ | |
 | Grid, list, reorder, cover | Stored in MyRoll | Same | ✅ | Order and cover do not change in Apple Photos |
-| New Albums design and Photos view | SwiftUI | Same | ✅ | iCloud Shared Albums and iOS's own albums follow below. The Locked tile comes with step 9 |
+| New Albums design and Photos view | SwiftUI | Same | ✅ | iCloud Shared Albums and iOS's own albums follow below. The Locked tile sits before "New album" |
 | "MyRoll Camera" folder | "MyRoll Camera" album | Adapted | ✗ | |
 | (none) | iCloud Shared Albums, view only | iOS only | ✅ | Keep |
 | Tags: add, remove, pin, suggest | Same rules | Same | ✅ | At most 4 on a photo |
@@ -419,8 +419,8 @@ The app uses sample photos in onboarding, the photo access screen and the Pro pa
 
 | Android feature | iOS equivalent | Status | iOS today | Notes |
 |---|---|---|---|---|
-| Locked | Private folder and Face ID | Adapted | ✗ | Proposed: encrypt the files, which Android does not. Must follow the safety rules in section 5 |
-| Original removed when locked | PhotoKit delete | Adapted | ✗ | It also stays in Recently Deleted until cleared there. The app must say so |
+| Locked | Private folder and Face ID | Adapted | ✅ | Encrypted (AES-GCM, `i/Services/Locked/`), which Android's is not. Follows the safety rules in section 5. iOS adds a warning before the first lock, Unlock all, and clear messages for a missing key. Needs a passcode on the iPhone. Bursts can't be locked, because deleting one shot removes the others. Not yet run on a real iPhone |
+| Original removed when locked | PhotoKit delete | Adapted | ✅ | iOS asks each time, once for a whole selection. The app says the original stays in Recently Deleted until cleared there |
 | Widgets | WidgetKit, 3 widgets | Adapted | ✗ | iOS decides when they refresh. Needs an App Group so trashed items stay hidden |
 | Widget updates on new photos | Updates when MyRoll opens, and on a schedule | Adapted | ✗ | iOS cannot wake a widget for each new photo |
 | Daily notification | Scheduled in advance | Adapted | ✗ | iOS does not promise daily background work. Content is prepared each time the app opens |

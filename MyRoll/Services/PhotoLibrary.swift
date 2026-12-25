@@ -368,6 +368,20 @@ final class PhotoLibrary {
         trash.remove(items.map(\.id))
     }
 
+    /// Takes items that moved into Locked off every list at once, before iOS reports the change.
+    func forget(_ ids: [String]) {
+        let gone = Set(ids)
+        allItems.removeAll { gone.contains($0.id) }
+        for id in ids {
+            itemsByID[id] = nil
+            fileNames[id] = nil
+            albumNames[id] = nil
+        }
+        trash.remove(ids)
+        refreshVisibleItems()
+        revision += 1
+    }
+
     // MARK: Moving to a new iPhone
 
     /// Every photo and album id saved by this class.

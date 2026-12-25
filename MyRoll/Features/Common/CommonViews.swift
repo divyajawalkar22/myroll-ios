@@ -26,6 +26,7 @@ private struct MediaViewerPresenter: ViewModifier {
     @Environment(MetadataStore.self) private var metadata
     @Environment(AppRouter.self) private var router
     @Environment(ProStore.self) private var pro
+    @Environment(LockedStore.self) private var locked
 
     func body(content: Content) -> some View {
         content.fullScreenCover(item: $request) { request in
@@ -33,6 +34,7 @@ private struct MediaViewerPresenter: ViewModifier {
                 .proScreens()
                 .environment(library)
                 .environment(pro)
+                .environment(locked)
                 .environment(metadata)
                 .environment(router)
                 .preferredColorScheme(.dark)
@@ -258,6 +260,9 @@ struct MediaLibraryScreen: View {
     /// The big title has scrolled away, so the bar shows a small one.
     @State private var titleIsAway = false
     @State private var showAlbumPicker = false
+    /// Locked was chosen in the album picker, which still has to close.
+    @State private var picksLocked = false
+    @State private var lockRequest: LockRequest?
     @State private var confirmDelete = false
     @State private var shareItem: ShareItem?
     @State private var toast: Toast?
@@ -357,8 +362,16 @@ struct MediaLibraryScreen: View {
             if !Task.isCancelled { withAnimation { toast = nil } }
         }
         .mediaViewer($viewer)
-        .sheet(isPresented: $showAlbumPicker) {
-            AlbumPickerSheet(excluding: sourceAlbum) { album in moveSelection(to: album) }
+        .sheet(isPresented: $showAlbumPicker, onDismiss: {
+            guard picksLocked else { return }
+            picksLocked = false
+            lockRequest = LockRequest(items: selectedItems)
+        }) {
+            AlbumPickerSheet(excluding: sourceAlbum, onPickLocked: { picksLocked = true }) { album in moveSelection(to: album) }
+        }
+        .locksItems($lockRequest) { result in
+            if !result.lockedIDs.isEmpty { withAnimation { selection = [] } }
+            if !result.isProblem, let message = result.message { toast = Toast(message: message) }
         }
         .sheet(item: $shareItem) { item in
             ShareSheet(items: item.contents).ignoresSafeArea()
@@ -509,7 +522,7 @@ struct ToastView: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            Text(toast.message).scaledFont(14, weight: .medium).lineLimit(2)
+            Text(toast.message).scaledFont(14, weight: .medium).lineLimit(5)
             Spacer(minLength: 0)
             if let undo = toast.undo {
                 Button("Undo") {
@@ -626,10 +639,13 @@ extension View {
 /// "Move to album" sheet. Android `AlbumPickerSheet`: recent circles, then all albums as grid or list.
 struct AlbumPickerSheet: View {
     var excluding: MediaAlbum? = nil
+    /// Called just before the sheet closes. Wait for that before showing anything else. Nil hides Locked.
+    var onPickLocked: (() -> Void)? = nil
     let onPick: (MediaAlbum) -> Void
 
     @Environment(PhotoLibrary.self) private var library
     @Environment(MetadataStore.self) private var metadata
+    @Environment(ProStore.self) private var pro
     @Environment(\.dismiss) private var dismiss
     @AppStorage("albumPickerGrid") private var showGrid = true
     @State private var showCreate = false
@@ -659,6 +675,7 @@ struct AlbumPickerSheet: View {
                     albumLists
                 } else {
                     EmptyState.albumsNeedFullAccess.padding(.vertical, 20)
+                    lockedChoice(asCard: false)
                 }
             }
             .padding(.horizontal, 20)
@@ -711,6 +728,7 @@ struct AlbumPickerSheet: View {
                 actionTitle: "Create an album"
             ) { showCreate = true }
             .padding(.vertical, 20)
+            lockedChoice(asCard: false)
         } else if showGrid {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                 ForEach(albums) { album in
@@ -726,6 +744,7 @@ struct AlbumPickerSheet: View {
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("pick-\(album.title)")
                 }
+                lockedChoice(asCard: true)
             }
         } else {
             VStack(spacing: 8) {
@@ -745,7 +764,21 @@ struct AlbumPickerSheet: View {
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("pick-\(album.title)")
                 }
+                lockedChoice(asCard: false)
             }
+        }
+    }
+
+    @ViewBuilder
+    private func lockedChoice(asCard: Bool) -> some View {
+        if let onPickLocked {
+            Button {
+                // Without Pro, the Pro screen shows once this sheet is gone.
+                pro.run(.locked, onPickLocked)
+                dismiss()
+            } label: { LockedChoice(asCard: asCard) }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("pick-locked")
         }
     }
 
