@@ -20,6 +20,10 @@ MyRoll/App/          App entry, tabs, colors (Theme.swift)
 MyRoll/Models/       MediaItem, MediaAlbum, formatting and timeline helpers
 MyRoll/Services/     PhotoLibrary.swift: all PhotoKit access (Android: MediaStoreRepository.kt)
 MyRoll/Features/     One folder per tab: Home, Sort, Search, Albums, You, Onboarding, Common
+MyRoll/Shared/       Code also used by the widgets and the Share Extension
+MyRollWidgets/       Home Screen widgets
+MyRollShare/         MyRoll in the share sheet of other apps
+Config/              App Group entitlement, used when the app is signed
 MyRollTests/         Unit tests
 scripts/, ci/        CI helpers and sample media for screenshots
 ```
