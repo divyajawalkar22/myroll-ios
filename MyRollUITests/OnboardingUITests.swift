@@ -102,6 +102,10 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(app.buttons["pro-buy"].waitForExistence(timeout: 20))
         XCTAssertFalse(app.buttons["pro-close"].exists)
         picture("7-pro")
+        let screen = app.windows.firstMatch.frame
+        for button in [app.buttons["Restore"], app.buttons["pro-buy"], app.buttons["pro-continue-free"]] {
+            XCTAssertTrue(screen.contains(button.frame), "\(button) should be fully on screen")
+        }
         tap("pro-continue-free")
 
         // "Find anything" was picked first, but Search is Pro.
