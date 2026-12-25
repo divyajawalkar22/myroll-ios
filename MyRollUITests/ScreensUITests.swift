@@ -7,7 +7,7 @@ final class ScreensUITests: XCTestCase {
     private func open(_ tab: String) {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments += ["-screenshotOnboardingSeen", "YES", "-screenshotTab", tab]
+        app.launchArguments += ["-testPro", "YES", "-screenshotOnboardingSeen", "YES", "-screenshotTab", tab]
         app.launch()
         XCTAssertTrue(app.buttons["tab-\(tab)"].waitForExistence(timeout: 30))
     }
@@ -89,7 +89,7 @@ final class ScreensUITests: XCTestCase {
         XCTAssertTrue(album.waitForExistence(timeout: 15), "The new album should show up")
 
         app.terminate()
-        app.launchArguments = ["-screenshotOnboardingSeen", "YES", "-screenshotTab", "sort", "-sortFilter", "Photos",
+        app.launchArguments = ["-testPro", "YES", "-screenshotOnboardingSeen", "YES", "-screenshotTab", "sort", "-sortFilter", "Photos",
                                "-sortOrder", "Oldest first", "-lastSortedID", ""]
         app.launch()
         for _ in 1...3 {

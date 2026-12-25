@@ -67,6 +67,10 @@ targets:
     platform: iOS
     sources:
       - path: MyRollTests
+        excludes: ["*.storekit"]
+      # Apple's test store for the purchase test. Never part of the app.
+      - path: MyRollTests/MyRollPro.storekit
+        buildPhase: resources
     dependencies:
       - target: MyRoll
     settings:

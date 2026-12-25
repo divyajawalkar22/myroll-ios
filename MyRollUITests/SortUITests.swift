@@ -7,7 +7,7 @@ final class SortUITests: XCTestCase {
     private func open(filter: String) {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments += ["-screenshotOnboardingSeen", "YES", "-screenshotTab", "sort",
+        app.launchArguments += ["-testPro", "YES", "-screenshotOnboardingSeen", "YES", "-screenshotTab", "sort",
                                 "-sortFilter", filter, "-sortOrder", "Newest first", "-lastSortedID", ""]
         app.launch()
         XCTAssertTrue(media.waitForExistence(timeout: 30))

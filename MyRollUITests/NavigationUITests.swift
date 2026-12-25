@@ -7,7 +7,7 @@ final class NavigationUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments += ["-screenshotOnboardingSeen", "YES", "-screenshotTab", "sort"]
+        app.launchArguments += ["-testPro", "YES", "-screenshotOnboardingSeen", "YES", "-screenshotTab", "sort"]
         app.launch()
         XCTAssertTrue(app.buttons["tab-sort"].waitForExistence(timeout: 30))
     }

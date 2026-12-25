@@ -1,0 +1,33 @@
+{
+  "identifier" : "5B1F0C2E",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+    {
+      "displayPrice" : "6.99",
+      "familyShareable" : false,
+      "internalID" : "6E4A91D3",
+      "localizations" : [
+        {
+          "description" : "Everything in MyRoll. Pay once.",
+          "displayName" : "MyRoll Pro",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "myroll_lifetime",
+      "referenceName" : "MyRoll Pro",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : {
+
+  },
+  "subscriptionGroups" : [
+
+  ],
+  "version" : {
+    "major" : 3,
+    "minor" : 0
+  }
+}

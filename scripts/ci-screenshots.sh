@@ -41,18 +41,19 @@ elif [ "$PHASE" = "before" ]; then
   step "Closed"
 else
   shot 02-onboarding -screenshotOnboardingSeen NO
-  shot 03-home -screenshotOnboardingSeen YES -screenshotTab home
-  shot 04-sort -screenshotOnboardingSeen YES -screenshotTab sort
-  shot 05-search -screenshotOnboardingSeen YES -screenshotTab search
-  shot 06-albums -screenshotOnboardingSeen YES -screenshotTab albums
-  shot 07-you -screenshotOnboardingSeen YES -screenshotTab you
-  shot 08-sort-grid -screenshotOnboardingSeen YES -screenshotTab sort -screenshotGridMode YES
-  shot 11-sort-shortcuts -screenshotOnboardingSeen YES -screenshotTab sort -screenshotSortMenu YES
-  shot 12-home-selected-photos -screenshotOnboardingSeen YES -screenshotTab home -screenshotAccess limited
-  shot 13-albums-selected-photos -screenshotOnboardingSeen YES -screenshotTab albums -screenshotAccess limited
-  shot 14-access-refused -screenshotOnboardingSeen YES -screenshotAccess denied
+  shot 03-home -testPro YES -screenshotOnboardingSeen YES -screenshotTab home
+  shot 04-sort -testPro YES -screenshotOnboardingSeen YES -screenshotTab sort
+  shot 05-search -testPro YES -screenshotOnboardingSeen YES -screenshotTab search
+  shot 06-albums -testPro YES -screenshotOnboardingSeen YES -screenshotTab albums
+  shot 07-you -testPro YES -screenshotOnboardingSeen YES -screenshotTab you
+  shot 08-sort-grid -testPro YES -screenshotOnboardingSeen YES -screenshotTab sort -screenshotGridMode YES
+  shot 11-sort-shortcuts -testPro YES -screenshotOnboardingSeen YES -screenshotTab sort -screenshotSortMenu YES
+  shot 12-home-selected-photos -testPro YES -screenshotOnboardingSeen YES -screenshotTab home -screenshotAccess limited
+  shot 13-albums-selected-photos -testPro YES -screenshotOnboardingSeen YES -screenshotTab albums -screenshotAccess limited
+  shot 14-access-refused -testPro YES -screenshotOnboardingSeen YES -screenshotAccess denied
+  shot 15-home-without-pro -testPro NO -screenshotOnboardingSeen YES -screenshotTab home
   xcrun simctl ui "$UDID" content_size accessibility-medium
-  shot 09-home-large-text -screenshotOnboardingSeen YES -screenshotTab home
-  shot 10-you-large-text -screenshotOnboardingSeen YES -screenshotTab you
+  shot 09-home-large-text -testPro YES -screenshotOnboardingSeen YES -screenshotTab home
+  shot 10-you-large-text -testPro YES -screenshotOnboardingSeen YES -screenshotTab you
   xcrun simctl ui "$UDID" content_size large
 fi
