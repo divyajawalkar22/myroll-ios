@@ -32,6 +32,28 @@ final class ScreensUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 10))
     }
 
+    /// A simulator has no camera, so this checks the way in, the message and the way out.
+    func testTheCameraOpensFromHomeAndCloses() {
+        open("home")
+        let camera = app.buttons["Open camera"], close = app.buttons["Close camera"]
+        XCTAssertTrue(camera.waitForExistence(timeout: 15))
+        camera.tap()
+        XCTAssertTrue(close.waitForExistence(timeout: 10))
+        picture("camera")
+        close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 10))
+
+        // The same with a swipe to the right, starting away from the edge.
+        let title = app.staticTexts["myroll"]
+        XCTAssertTrue(title.waitForExistence(timeout: 10))
+        let y = title.frame.midY / app.frame.height
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: y))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: y)))
+        XCTAssertTrue(close.waitForExistence(timeout: 10), "Swiping right on Home should open the camera")
+        close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 10))
+    }
+
     func testSearchHasACalendarAndFindsFiles() {
         open("search")
         let calendar = app.buttons["search-calendar"]

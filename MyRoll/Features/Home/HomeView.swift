@@ -52,6 +52,7 @@ struct HomeView: View {
                 }
                 .padding(.top, 4)
                 .padding(.bottom, 20)
+                .swipeRightToOpenCamera { router.isCameraOpen = true }
             }
             .scrollIndicators(.hidden)
             .refreshable {
@@ -132,6 +133,18 @@ struct HomeView: View {
             .kerning(-0.6)
             .accessibilityAddTraits(.isHeader)
             .frame(maxWidth: .infinity, minHeight: 44)
+            .overlay(alignment: .leading) {
+                Button { router.isCameraOpen = true } label: {
+                    Image(systemName: "camera")
+                        .scaledFont(20, weight: .medium)
+                        .foregroundStyle(Palette.softWhite)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Open camera")
+                .padding(.leading, 8)
+            }
             .overlay(alignment: .trailing) {
                 Button { pro.run(.search) { router.selectedTab = .search } } label: {
                     Image(systemName: "magnifyingglass")

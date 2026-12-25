@@ -239,8 +239,13 @@ enum PhotoEditRenderer {
     /// Writes the edited photo at full size, with the original's date, place and camera details.
     /// The file is checked before anyone may use it.
     static func write(_ edit: PhotoEdit, of original: URL, to file: URL, type: UTType) throws {
-        guard let source = open(original), let image = render(source, edit),
-              let destination = CGImageDestinationCreateWithURL(file as CFURL, type.identifier as CFString, 1, nil) else { throw EditError.photoFailed }
+        guard let source = open(original), let image = render(source, edit) else { throw EditError.photoFailed }
+        try write(image, detailsOf: original, to: file, type: type)
+    }
+
+    /// Writes an upright picture with the date, place and camera details of another photo file, then checks it.
+    static func write(_ image: CGImage, detailsOf original: URL, to file: URL, type: UTType) throws {
+        guard let destination = CGImageDestinationCreateWithURL(file as CFURL, type.identifier as CFString, 1, nil) else { throw EditError.photoFailed }
         var details: [CFString: Any] = [:]
         if let reader = CGImageSourceCreateWithURL(original as CFURL, nil) {
             details = CGImageSourceCopyPropertiesAtIndex(reader, 0, nil) as? [CFString: Any] ?? [:]

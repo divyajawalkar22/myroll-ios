@@ -315,7 +315,7 @@ private struct ProDetails: View {
 
     private static let rows = [
         Row("Scroll your roll like a feed", true), Row("Swipe left to Trash, right to undo", true), Row("Favorites", true),
-        Row("Share to any app", true), Row("Unlimited swipes", true), Row("Camera", true), Row("Private tags", false), Row("Move into albums in one motion", false),
+        Row("Share to any app", true), Row("Unlimited swipes", true), Row("Camera", true), Row("Home screen widgets", true), Row("Private tags", false), Row("Move into albums in one motion", false),
         Row("Cleanup picks: screenshots, copies, blurry", false), Row("Memories", false), Row("Search and timeline", false), Row("Photo and video editor", false),
         Row("Locked album", false),
     ]

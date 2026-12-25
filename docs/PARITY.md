@@ -381,7 +381,7 @@ The app uses sample photos in onboarding, the photo access screen and the Pro pa
 | Create album | PhotoKit | Same | ✅ | |
 | Grid, list, reorder, cover | Stored in MyRoll | Same | ✅ | Order and cover do not change in Apple Photos |
 | New Albums design and Photos view | SwiftUI | Same | ✅ | iCloud Shared Albums and iOS's own albums follow below. The Locked tile sits before "New album" |
-| "MyRoll Camera" folder | "MyRoll Camera" album | Adapted | ✗ | |
+| "MyRoll Camera" folder | "MyRoll Camera" album | Adapted | ✅ | With selected photos only, iOS blocks albums, so shots go to the library without one |
 | (none) | iCloud Shared Albums, view only | iOS only | ✅ | Keep |
 | Tags: add, remove, pin, suggest | Same rules | Same | ✅ | At most 4 on a photo |
 | Tags: rename, merge, delete everywhere | Same rules | Same | ✅ | Hold a tag in the tag sheet |
@@ -390,7 +390,7 @@ The app uses sample photos in onboarding, the photo access screen and the Pro pa
 
 | Android feature | iOS equivalent | Status | iOS today | Notes |
 |---|---|---|---|---|
-| New Home and circles | SwiftUI | Same | ✅ | The camera button (step 11) and the Get Pro card (step 8) appear with those features. "Recently added" goes by the date taken |
+| New Home and circles | SwiftUI | Same | ✅ | The Get Pro card (step 8) appears with that feature. "Recently added" goes by the date taken |
 | Activity card, 104 weeks | SwiftUI | Same | ✅ | |
 | Memories | PhotoKit dates | Same | ✅ | |
 | Clean up: copies, similar, blurry, large | CryptoKit | Same | ✅ | Checks the newest 300, like Android. Photos stored only in iCloud are skipped and counted, not downloaded silently |
@@ -410,11 +410,11 @@ The app uses sample photos in onboarding, the photo access screen and the Pro pa
 | Save a copy | New photo | Same | ✅ | Full size (Android stops at 16 megapixels). Keeps date, place and camera details |
 | Replace original | PhotoKit edit | Adapted | ✅ | **Better than Android:** Apple keeps the original and it can be reverted. Apple asks the user to confirm each edit. Reword "can't be undone". Keep date and location. Offer only Save a copy when Live Photo motion would be lost |
 | Video trim, rotate, mute | AVFoundation | Same | ✅ | Copied without quality loss where the video allows it |
-| Camera photo and video | AVFoundation | Same | ✗ | Cannot be tested in a simulator |
-| Manual controls, white balance, stamp, frame lines | AVFoundation, Metal | Same | ✗ | Limits differ by iPhone |
-| Zoom .5×, 1×, 2×, 5× | Lenses on that iPhone | Adapted | ✗ | Shows only what the phone has |
-| Volume button shutter | Apple's capture event | Adapted | ✗ | iOS 17.2 or later |
-| Shutter sound | System sound | Adapted | ✗ | Turning it off needs iOS 18, and not every phone or region supports it |
+| Camera photo and video | AVFoundation | Same | ✅ | Written, but not yet tried on a real iPhone, and a simulator has no camera. Photos up to 24 megapixels, videos as .mov. A shot stays in MyRoll until Apple Photos has it, and is tried again. A call stops only the sound |
+| Manual controls, white balance, stamp, frame lines | AVFoundation, Core Image | Same | ✅ | Limits differ by iPhone. Shutter speed and ISO use one lens at a time, so they are chosen before a video starts. All free for now: `CameraTool.needingPro` is the one place to change that |
+| Zoom .5×, 1×, 2×, 5× | Lenses on that iPhone | Adapted | ✅ | Shows only what the phone has |
+| Volume button shutter | Apple's capture event | Adapted | ✅ | iOS 17.2 or later |
+| Shutter sound | System sound | Adapted | ✅ | Turning it off needs iOS 18, and not every phone or region supports it |
 
 ### Private, system and paid
 

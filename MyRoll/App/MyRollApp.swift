@@ -71,6 +71,8 @@ final class AppRouter {
     var homeRequest: WidgetLink?
     /// Goes up when an open viewer should close.
     var closesViewer = 0
+    /// The camera covers the tabs.
+    var isCameraOpen = false
     /// The bar steps aside while the user scrolls down a list.
     var barScrolledAway = false
 
