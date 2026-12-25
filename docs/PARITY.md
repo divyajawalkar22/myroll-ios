@@ -316,7 +316,7 @@ Each prompt appears only when its feature is first used.
 
 ### Images
 
-The app uses sample photos in onboarding, the photo access screen and the Pro page (`res/drawable-nodpi`). The Android `CLAUDE.md`, section 10, says every photo shown must be owned or properly licensed before public launch. **No licence record was found in the project.**
+The app uses sample photos in onboarding, the photo access screen and the Pro page (`res/drawable-nodpi`). The Android `CLAUDE.md`, section 10, says every photo shown must be owned or properly licensed before public launch. The owner confirmed on 2026-12-25 that they have the rights to the onboarding photos.
 
 ---
 
@@ -542,7 +542,6 @@ Each lettered part is built, tested and committed on its own on `ios-initial-bui
 |---|---|
 | Pro price | App Store product setup, not the code |
 | Apple Developer account | Real purchase tests in step 8, TestFlight and release |
-| Onboarding photo rights | Final images in step 12, and release. This repo is public, so unlicensed photos must not be added |
 | Pushing `ios-initial-build` | Every cloud build, because the push makes that code public |
 
 ### What cannot be proven without a real iPhone
