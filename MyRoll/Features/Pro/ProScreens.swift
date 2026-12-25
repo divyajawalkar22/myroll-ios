@@ -82,8 +82,13 @@ private struct ProLockView: View {
 
 /// A story of what Pro does, then Free vs Pro and questions. The price and one button stay at the bottom.
 /// Android equivalent: `ProPage`.
-private struct ProPage: View {
+struct ProPage: View {
+    /// Set when this is the last onboarding step. "Continue free" then takes the place of the close button.
+    var onContinueFree: (() -> Void)? = nil
+
     @Environment(ProStore.self) private var pro
+
+    private var isOnboarding: Bool { onContinueFree != nil }
 
     var body: some View {
         GeometryReader { geo in
@@ -92,7 +97,7 @@ private struct ProPage: View {
                 ZStack(alignment: .bottom) {
                     ScrollView {
                         VStack(spacing: 0) {
-                            ProStory(top: insets.top) { pro.close() }
+                            ProStory(top: insets.top, isOnboarding: isOnboarding) { pro.close() }
                                 .frame(height: geo.size.height + insets.top + insets.bottom)
                             ProDetails().id("details").padding(.bottom, 230 + insets.bottom)
                         }
@@ -101,9 +106,18 @@ private struct ProPage: View {
                     .scrollIndicators(.hidden)
                     .ignoresSafeArea()
                     VStack(spacing: 0) {
-                        BuyArea(title: "Unlock Pro", note: "no subscription")
-                        QuietLink(title: "What’s inside", icon: "chevron.down", isStrong: true) {
-                            withAnimation { proxy.scrollTo("details", anchor: .top) }
+                        BuyArea(title: isOnboarding ? "Continue with Pro" : "Unlock Pro", note: "no subscription")
+                        HStack(spacing: 0) {
+                            if let onContinueFree {
+                                QuietLink(title: "Continue free", isStrong: true) {
+                                    pro.close()
+                                    onContinueFree()
+                                }
+                                .accessibilityIdentifier("pro-continue-free")
+                            }
+                            QuietLink(title: "What’s inside", icon: "chevron.down", isStrong: !isOnboarding, bobs: isOnboarding) {
+                                withAnimation { proxy.scrollTo("details", anchor: .top) }
+                            }
                         }
                     }
                     .padding(.horizontal, 18)
@@ -118,7 +132,22 @@ private struct ProPage: View {
         .background(Palette.ink)
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
-        .accessibilityAction(.escape) { pro.close() }
+        .modifier(ClosesOnEscape(isEnabled: !isOnboarding))
+    }
+}
+
+/// VoiceOver's close gesture. In onboarding it goes back one step instead, which `OnboardingView` does.
+private struct ClosesOnEscape: ViewModifier {
+    let isEnabled: Bool
+    @Environment(ProStore.self) private var pro
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if isEnabled {
+            content.accessibilityAction(.escape) { pro.close() }
+        } else {
+            content
+        }
     }
 }
 
@@ -127,24 +156,27 @@ private struct ProStory: View {
         let feature: ProFeature
         let label: String
         let words: String
-        let photo: String
+        let photo: SampleImage
     }
 
     private static let seconds = 2.5
     private static let slides = [
-        Slide(feature: .albums, label: "ALBUMS", words: "one flick.\nsorted.", photo: "guide_travel"),
-        Slide(feature: .editor, label: "EDITOR", words: "fix it.\nkeep it.", photo: "guide_pet"),
-        Slide(feature: .cleanup, label: "CLEANUP", words: "screenshots?\nbye.", photo: "guide_forest"),
-        Slide(feature: .memories, label: "MEMORIES", words: "years ago,\ntoday.", photo: "guide_birthday"),
+        Slide(feature: .albums, label: "ALBUMS", words: "one flick.\nsorted.", photo: .lakeTrail),
+        Slide(feature: .cleanup, label: "CLEANUP", words: "screenshots?\nbye.", photo: .leafKitten),
+        Slide(feature: .memories, label: "MEMORIES", words: "years ago,\ntoday.", photo: .catPuddle),
     ]
 
     let top: CGFloat
+    let isOnboarding: Bool
     let onClose: () -> Void
 
     @Environment(ProStore.self) private var pro
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    @Environment(\.staysStill) private var staysStill
     @State private var index = 0
     @State private var progress = 0.0
+
+    private var reduceMotion: Bool { systemReduceMotion || staysStill }
 
     var body: some View {
         let slide = Self.slides[index]
@@ -152,7 +184,7 @@ private struct ProStory: View {
             // An overlay, because a photo that fills the screen would otherwise make the page wider than it.
             Color.clear
                 .overlay {
-                    GuideImage(name: slide.photo)
+                    SamplePhoto(photo: slide.photo, width: 1080)
                         .id(index)
                         .transition(.push(from: .bottom))
                 }
@@ -166,7 +198,11 @@ private struct ProStory: View {
             ], startPoint: .top, endPoint: .bottom)
 
             VStack(spacing: 0) {
-                bars
+                if isOnboarding {
+                    OnboardingBars(step: .unlock).padding(.horizontal, 20).padding(.top, 12)
+                } else {
+                    bars
+                }
                 HStack(spacing: 8) {
                     Text("myroll").scaledFont(20, weight: .black).kerning(-0.7)
                     ProTag()
@@ -174,15 +210,18 @@ private struct ProStory: View {
                     Button("Restore") { Task { await pro.restore() } }
                         .scaledFont(13, weight: .bold)
                         .frame(minHeight: 48)
-                    Button(action: onClose) {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 13, weight: .bold))
-                            .frame(width: 34, height: 34)
-                            .background(Palette.panel.opacity(0.6), in: Circle())
-                            .frame(width: 48, height: 48)
+                        .padding(.trailing, isOnboarding ? 12 : 0)
+                    if !isOnboarding {
+                        Button(action: onClose) {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 13, weight: .bold))
+                                .frame(width: 34, height: 34)
+                                .background(Palette.panel.opacity(0.6), in: Circle())
+                                .frame(width: 48, height: 48)
+                        }
+                        .accessibilityLabel("Close")
+                        .accessibilityIdentifier("pro-close")
                     }
-                    .accessibilityLabel("Close")
-                    .accessibilityIdentifier("pro-close")
                 }
                 .buttonStyle(.plain)
                 .padding(.leading, 18)
@@ -192,6 +231,10 @@ private struct ProStory: View {
             .padding(.top, top)
 
             rail
+
+            if index == 0 && !reduceMotion {
+                PassingIcon(name: slide.feature.icon).offset(y: -110).transition(.identity)
+            }
 
             ZStack(alignment: .bottomLeading) {
                 VStack(alignment: .leading, spacing: 8) {
@@ -272,8 +315,9 @@ private struct ProDetails: View {
 
     private static let rows = [
         Row("Scroll your roll like a feed", true), Row("Swipe left to Trash, right to undo", true), Row("Favorites", true),
-        Row("Share to any app", true), Row("Unlimited swipes", true), Row("Private tags", false), Row("Move into albums in one motion", false),
+        Row("Share to any app", true), Row("Unlimited swipes", true), Row("Camera", true), Row("Private tags", false), Row("Move into albums in one motion", false),
         Row("Cleanup picks: screenshots, copies, blurry", false), Row("Memories", false), Row("Search and timeline", false), Row("Photo and video editor", false),
+        Row("Locked album and widgets", false),
     ]
 
     private static let questions = [
@@ -281,7 +325,7 @@ private struct ProDetails: View {
         Question("New phone?", "Sign in with the same Apple Account and tap Restore."),
         Question("Do my photos leave my phone?", "MyRoll never uploads them. No MyRoll account, no cloud, no ads."),
         Question("Can I get a refund?", "Refunds go through Apple, under its refund policy."),
-        Question("What stays free?", "Scrolling your roll, favorites, swipe left to Trash, swipe right to undo, and Trash. Unlimited."),
+        Question("What stays free?", "Scrolling your roll, favorites, swipe left to Trash, swipe right to undo, Trash, sharing and the camera. Unlimited."),
     ]
 
     @Environment(ProStore.self) private var pro
@@ -448,6 +492,22 @@ private struct PopIcon: View {
     }
 }
 
+/// Pops in over the first photo of the story, then floats away.
+private struct PassingIcon: View {
+    let name: String
+    @State private var isGone = false
+
+    var body: some View {
+        PopIcon(name: name, size: 110)
+            .scaleEffect(isGone ? 0.5 : 1)
+            .opacity(isGone ? 0 : 1)
+            .offset(y: isGone ? -60 : 0)
+            // Half a second for the pop itself, then a moment to see it.
+            .onAppear { withAnimation(Motion.standard(0.38).delay(1.15)) { isGone = true } }
+            .allowsHitTesting(false)
+    }
+}
+
 /// The price, the button, and what the App Store says.
 private struct BuyArea: View {
     let title: String
@@ -489,13 +549,23 @@ private struct QuietLink: View {
     let title: String
     var icon: String? = nil
     var isStrong = false
+    /// The icon moves up and down.
+    var bobs = false
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: 4) {
                 Text(title)
-                if let icon { Image(systemName: icon) }
+                if let icon {
+                    if bobs {
+                        Loop { time in
+                            Image(systemName: icon).offset(y: 4 * CGFloat(Motion.swing(time, every: 0.7)))
+                        }
+                    } else {
+                        Image(systemName: icon)
+                    }
+                }
             }
             .scaledFont(14, weight: isStrong ? .bold : .semibold)
             .foregroundStyle(isStrong ? Palette.softWhite : Palette.muted)

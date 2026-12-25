@@ -316,7 +316,7 @@ Each prompt appears only when its feature is first used.
 
 ### Images
 
-The app uses sample photos in onboarding, the photo access screen and the Pro page (`res/drawable-nodpi`). The Android `CLAUDE.md`, section 10, says every photo shown must be owned or properly licensed before public launch. **No licence record was found in the project.**
+The app uses sample photos in onboarding, the photo access screen and the Pro page (`res/drawable-nodpi`). The Android `CLAUDE.md`, section 10, says every photo shown must be owned or properly licensed before public launch. The owner confirmed on 2026-12-25 that they have the rights to the onboarding photos.
 
 ---
 
@@ -328,8 +328,8 @@ The app uses sample photos in onboarding, the photo access screen and the Pro pa
 
 | Android feature | iOS equivalent | Status | iOS today | Notes |
 |---|---|---|---|---|
-| Launch screen | iOS launch screen | Same | ◐ | New colours and logo |
-| New onboarding | Same steps in SwiftUI | Adapted | ◐ | Old 8-step guide today. Drops Manage media. The button before Apple's photo prompt says "Continue"; "Not now" appears only after a refusal. The tour shows only what the real iOS screens have |
+| Launch screen | iOS launch screen | Same | ✅ | Logo on the app's background colour. No splash animation after it, like Android |
+| New onboarding | Same steps in SwiftUI | Adapted | ✅ | Drops Manage media. The button before Apple's photo prompt says "Continue"; "Not now" appears only after a refusal. The tour shows only what the real iOS screens have. A swipe from the left edge goes back. The practice round says "to free up", because Trash frees space only once it is emptied. With selected photos, the album count is left out |
 | Manage media step | None | Not possible | ✗ | iOS has no permission that skips its confirmations. Fix: group many changes into one confirmation |
 | Photo access, full or selected | PhotoKit authorization | Same | ✅ | "Choose more" is on Home, Search, Sort and in Settings. With selected photos only, iOS hides all albums and blocks creating them, so Albums explains this and links to Settings |
 | Five tabs with Sort in the centre | Tab bar | Adapted | ✅ | The bar stays put while VoiceOver is on |
@@ -426,7 +426,7 @@ The app uses sample photos in onboarding, the photo access screen and the Pro pa
 | Daily notification | Scheduled in advance | Adapted | ✗ | iOS does not promise daily background work. Content is prepared each time the app opens |
 | Hidden text on the lock screen | iOS "Show Previews" setting | Adapted | ✗ | The user controls this. Wording stays private by default |
 | Receive shared photos | Share Extension | Adapted | ✗ | Needs an App Group. It only saves the items: Apple rule 4.4 bans purchases and marketing inside extensions |
-| MyRoll Pro, lifetime | StoreKit 2 one-time purchase | Same | ✅ | Real purchases need the Apple Developer account. The story uses the photos already in the app, and shows the editor instead of favorites |
+| MyRoll Pro, lifetime | StoreKit 2 one-time purchase | Same | ✅ | Real purchases need the Apple Developer account. The story shows Android's photos for albums, cleanup and memories. Favorites are free, so they are not in it |
 | Restore purchase | Restore button | Same | ✅ | Required by Apple |
 | Launch price with an end date | Scheduled price change | Adapted | ✗ | A lower price first, then the regular price |
 | Test Pro switch | A separate Beta build | Adapted | ✅ | The phone test app is a Release build, so a Debug-only switch would leave Pro features untestable. An automatic check proves the App Store build has no switch |
@@ -474,7 +474,7 @@ These were found by reading, not by running the app. The Android app was not cha
 
 **Needs work**
 
-- Old colours, logo, onboarding and Home.
+- Old colours, logo and Home.
 - Fixed font sizes throughout, so Dynamic Type does not work.
 - Large views that mix screen and logic. They need view models to be testable.
 - Only 8 unit tests and 1 UI test. The UI test cannot fail the build today (`.github/workflows/ios.yml`).
@@ -542,7 +542,6 @@ Each lettered part is built, tested and committed on its own on `ios-initial-bui
 |---|---|
 | Pro price | App Store product setup, not the code |
 | Apple Developer account | Real purchase tests in step 8, TestFlight and release |
-| Onboarding photo rights | Final images in step 12, and release. This repo is public, so unlicensed photos must not be added |
 | Pushing `ios-initial-build` | Every cloud build, because the push makes that code public |
 
 ### What cannot be proven without a real iPhone

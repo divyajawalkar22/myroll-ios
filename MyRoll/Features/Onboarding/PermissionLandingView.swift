@@ -9,11 +9,12 @@ struct PermissionLandingView: View {
 
     @Environment(PhotoLibrary.self) private var library
 
-    private var title: String {
+    private var title: Text {
         switch library.access {
-        case .denied: return "Photo access is off"
-        case .restricted: return "Photo access is blocked"
-        case .notDetermined, .limited, .full: return "Let’s meet your gallery."
+        case .denied: return Text("Photo access is off")
+        case .restricted: return Text("Photo access is blocked")
+        case .notDetermined, .limited, .full:
+            return Text("Let’s meet your \(Text("gallery.").foregroundStyle(Palette.lime))")
         }
     }
 
@@ -32,10 +33,10 @@ struct PermissionLandingView: View {
         GeometryReader { geo in
             ScrollView {
                 VStack(spacing: 24) {
-                    AccessCollage(width: min(geo.size.width - 90, geo.size.height < 600 ? 190 : 270))
+                    AccessCollage(width: min(geo.size.width - 54, geo.size.height < 640 ? 251 : 330))
                     VStack(spacing: 12) {
-                        Text(title)
-                            .scaledFont(32, weight: .bold)
+                        title
+                            .scaledFont(geo.size.height < 640 ? 28 : 37, weight: .bold)
                             .accessibilityAddTraits(.isHeader)
                         Text(message)
                             .scaledFont(15)
@@ -62,7 +63,7 @@ struct PermissionLandingView: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { buttons }
         .background {
-            LinearGradient(colors: [Palette.revealGlow, Palette.ink, Palette.ink], startPoint: .top, endPoint: .bottom)
+            LinearGradient(colors: [Palette.offerGlow, Palette.ink, Palette.ink], startPoint: .top, endPoint: .bottom)
                 .ignoresSafeArea()
         }
     }
@@ -91,20 +92,27 @@ struct PermissionLandingView: View {
     }
 }
 
-/// Tilted sample photos with two small badges. Decorative, so VoiceOver skips it.
+/// Nine tilted sample photos with two small badges. Decorative, so VoiceOver skips it.
 private struct AccessCollage: View {
+    private struct Tile {
+        let photo: SampleImage
+        let tilt: Double
+    }
+
+    private static let tiles = [
+        Tile(photo: .lakeSit, tilt: -4), Tile(photo: .candles, tilt: 3), Tile(photo: .retriever, tilt: -3),
+        Tile(photo: .forest, tilt: 0), Tile(photo: .livingRoom, tilt: 0), Tile(photo: .paintedHands, tilt: -4),
+        Tile(photo: .koi, tilt: 4), Tile(photo: .lakeTrail, tilt: -3), Tile(photo: .birthdayGirl, tilt: 4),
+    ]
+
     let width: CGFloat
 
-    private static let photos = [("guide_travel", -4.0), ("guide_birthday", 3.0), ("guide_pet", -3.0), ("guide_forest", 4.0)]
-
     var body: some View {
-        let side = (width - 9) / 2
-        LazyVGrid(columns: [GridItem(.fixed(side), spacing: 9), GridItem(.fixed(side), spacing: 9)], spacing: 9) {
-            ForEach(Self.photos, id: \.0) { name, tilt in
-                GuideImage(name: name)
-                    .frame(width: side, height: side)
-                    .clipShape(RoundedRectangle(cornerRadius: 19))
-                    .rotationEffect(.degrees(tilt))
+        VStack(spacing: 9) {
+            ForEach(0..<3, id: \.self) { row in
+                HStack(spacing: 9) {
+                    ForEach(0..<3, id: \.self) { column in tile(row * 3 + column) }
+                }
             }
         }
         .frame(width: width)
@@ -114,32 +122,30 @@ private struct AccessCollage: View {
                 .offset(x: 4, y: -12)
         }
         .overlay(alignment: .bottomLeading) {
-            badge("stays on your iPhone", text: Palette.onLime, fill: Palette.lime)
+            badge("stays on your iPhone", text: Palette.lime, fill: Palette.limeBadge, line: Palette.lime)
                 .rotationEffect(.degrees(-5))
                 .offset(x: -5, y: 12)
         }
         .accessibilityHidden(true)
     }
 
-    private func badge(_ title: String, text: Color, fill: Color) -> some View {
+    private func tile(_ index: Int) -> some View {
+        let side = (width - 18) / 3
+        let shape = RoundedRectangle(cornerRadius: 19)
+        return SamplePhoto(photo: Self.tiles[index].photo, width: 360)
+            .frame(width: side, height: side)
+            .clipShape(shape)
+            .overlay { shape.strokeBorder(Palette.softWhite, lineWidth: index == 4 ? 3 : 0) }
+            .rotationEffect(.degrees(Self.tiles[index].tilt))
+    }
+
+    private func badge(_ title: String, text: Color, fill: Color, line: Color = .clear) -> some View {
         Text(title)
             .font(.system(size: 12, weight: .bold))
             .foregroundStyle(text)
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
             .background(fill, in: RoundedRectangle(cornerRadius: 10))
-    }
-}
-
-/// A sample photo that ships with the app.
-struct GuideImage: View {
-    let name: String
-
-    var body: some View {
-        if let path = Bundle.main.path(forResource: name, ofType: "webp"), let image = UIImage(contentsOfFile: path) {
-            Image(uiImage: image).resizable().scaledToFill()
-        } else {
-            Palette.panelRaised
-        }
+            .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(line) }
     }
 }

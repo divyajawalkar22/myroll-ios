@@ -73,7 +73,7 @@ final class AppRouter {
             selectedTab = tab
         }
         if let onboarding = defaults.string(forKey: "screenshotOnboardingSeen") {
-            defaults.set(onboarding == "YES", forKey: "hasSeenOnboarding")
+            defaults.set(onboarding == "YES", forKey: OnboardingFlow.seenKey)
         }
         if defaults.string(forKey: "screenshotGridMode") == "YES" {
             defaults.set(true, forKey: "sortGridMode")
