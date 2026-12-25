@@ -50,6 +50,7 @@ targets:
         UIUserInterfaceStyle: Dark
         ITSAppUsesNonExemptEncryption: false
         NSPhotoLibraryUsageDescription: MyRoll shows your photos and videos so you can sort, favorite and organize them into albums. Your media stays on this iPhone.
+        NSFaceIDUsageDescription: MyRoll uses Face ID to open your Locked album.
         # MyRoll has its own "Choose more" button, so iOS doesn't ask again on every launch.
         PHPhotoLibraryPreventAutomaticLimitedAccessAlert: true
         NSPhotoLibraryAddUsageDescription: MyRoll saves edited copies of your photos and videos to your library.

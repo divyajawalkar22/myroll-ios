@@ -44,6 +44,18 @@ final class WithoutProUITests: XCTestCase {
         XCTAssertTrue(app.buttons["tab-sort"].isSelected, "A locked tab doesn't open")
     }
 
+    func testAnEmptyLockedAlbumShowsPro() throws {
+        open("albums")
+        let tile = app.buttons["locked-album"]
+        try XCTSkipUnless(tile.waitForExistence(timeout: 15), "Without any album there is no Locked tile")
+        for _ in 0..<4 where !tile.isHittable { app.swipeUp() }
+        tile.tap()
+        XCTAssertTrue(buy.waitForExistence(timeout: 10))
+        picture("locked")
+        app.buttons["Not now"].tap()
+        XCTAssertTrue(buy.waitForNonExistence(timeout: 10))
+    }
+
     func testTheProPageShowsRestoreAndBuyingUnlocks() {
         open("home")
         let card = app.buttons["get-pro"]

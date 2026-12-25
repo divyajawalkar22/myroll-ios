@@ -3,7 +3,7 @@ import Foundation
 /// Everything MyRoll Pro adds. Browsing, Trash, undo, sharing and favorites stay free.
 /// Android also sells favorites and the camera. Apple doesn't allow charging for features the phone has itself.
 enum ProFeature: String, CaseIterable, Identifiable, Sendable {
-    case albums, tags, cleanup, memories, search, editor
+    case albums, tags, cleanup, memories, search, editor, locked
     var id: String { rawValue }
 
     var headline: String {
@@ -14,6 +14,7 @@ enum ProFeature: String, CaseIterable, Identifiable, Sendable {
         case .memories: return "memories are\na Pro thing."
         case .search: return "search is\na Pro thing."
         case .editor: return "editing is\na Pro thing."
+        case .locked: return "locked album is\na Pro thing."
         }
     }
 
@@ -25,6 +26,7 @@ enum ProFeature: String, CaseIterable, Identifiable, Sendable {
         case .memories: return "Your photos, back on their day."
         case .search: return "Find anything by name, album or date."
         case .editor: return "Crop, filters, markup, trim."
+        case .locked: return "Private photos behind Face ID."
         }
     }
 
@@ -36,6 +38,7 @@ enum ProFeature: String, CaseIterable, Identifiable, Sendable {
         case .memories: return "clock.arrow.circlepath"
         case .search: return "magnifyingglass"
         case .editor: return "pencil"
+        case .locked: return "lock"
         }
     }
 }

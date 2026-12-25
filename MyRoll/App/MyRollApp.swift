@@ -7,6 +7,7 @@ struct MyRollApp: App {
     @State private var metadata = MetadataStore()
     @State private var router = AppRouter()
     @State private var pro = ProStore()
+    @State private var locked = LockedStore()
 
     init() {
         let navBar = UINavigationBarAppearance()
@@ -26,6 +27,8 @@ struct MyRollApp: App {
                 .environment(metadata)
                 .environment(router)
                 .environment(pro)
+                .environment(locked)
+                .task { await locked.start(library: library, metadata: metadata) }
                 .preferredColorScheme(.dark)
                 .tint(Palette.lime)
                 // Above this size, fixed-height controls would cut off their text.
