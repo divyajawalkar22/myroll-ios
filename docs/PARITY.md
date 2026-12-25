@@ -248,6 +248,7 @@ One lifetime purchase, `myroll_lifetime`. No trial, subscription or limits on fr
 | Browse and reorder albums, change cover | Photo and video editor, rename |
 | Recently added, profile, notifications | Search, Memories, Clean up, Camera, Locked |
 
+- **iOS differs, decided by the owner on 2026-12-25: Favorites and the basic camera are free.** [App Review Guideline 4.10](https://developer.apple.com/app-store/review/guidelines/) bans charging for built-in features and names the camera. The basic camera means taking and saving photos and videos. Whether MyRoll's own camera tools (manual controls, looks, frame lines) belong to Pro is decided in step 11.
 - Gates are in `A/navigation/MyRollShell.kt` and `A/feature/pro/ProFeatures.kt`.
 - Someone who stops being Pro can still open Locked if it has items. **iOS must keep this rule**, so photos are never held behind a payment.
 - Real prices come from Google Play. The code holds $9.99 (regular) and $6.99 (launch) only as planned prices shown in test builds (`A/feature/pro/ProPaywall.kt`). They are not a decision for iOS.
@@ -332,7 +333,7 @@ The app uses sample photos in onboarding, the photo access screen and the Pro pa
 | Manage media step | None | Not possible | ✗ | iOS has no permission that skips its confirmations. Fix: group many changes into one confirmation |
 | Photo access, full or selected | PhotoKit authorization | Same | ✅ | "Choose more" is on Home, Search, Sort and in Settings. With selected photos only, iOS hides all albums and blocks creating them, so Albums explains this and links to Settings |
 | Five tabs with Sort in the centre | Tab bar | Adapted | ✅ | The bar stays put while VoiceOver is on |
-| Hold Sort for shortcuts | Hold and slide, or hold and tap | Same | ✅ | The Pro limits on Screenshots and Favorites come with Pro (step 8). VoiceOver offers them as actions |
+| Hold Sort for shortcuts | Hold and slide, or hold and tap | Same | ✅ | The Pro limit on Screenshots comes with Pro (step 8). Favorites stays free on iOS. VoiceOver offers them as actions |
 | Back button | Back chevron, edge swipe | Adapted | ✅ | |
 
 ### Sort and viewer
