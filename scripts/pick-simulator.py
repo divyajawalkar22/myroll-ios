@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Prints the UDID of an available iPhone simulator on the newest installed iOS runtime."""
+"""Prints the UDID of an available iPhone simulator on the newest installed iOS runtime.
+
+Usage: pick-simulator.py [medium|large]    # large is a Pro Max, for the App Store pictures
+"""
 import json
 import re
 import subprocess
@@ -7,6 +10,7 @@ import sys
 
 data = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"]))
 best = None
+wants_max = "large" in sys.argv[1:]
 for runtime, devices in data["devices"].items():
     match = re.search(r"iOS-(\d+)-(\d+)", runtime)
     if not match:
@@ -19,7 +23,7 @@ for runtime, devices in data["devices"].items():
         if not name.startswith("iPhone") or "SE" in name:
             continue
         # Prefer newest iOS, then a "Pro" model (good screenshot size).
-        score = (version, "Pro" in name and "Max" not in name)
+        score = (version, "Pro" in name and ("Max" in name) == wants_max)
         if best is None or score > best[0]:
             best = (score, device["udid"], name, version)
 
