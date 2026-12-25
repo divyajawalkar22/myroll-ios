@@ -51,7 +51,11 @@ final class WithoutProUITests: XCTestCase {
         for _ in 0..<4 where !card.isHittable { app.swipeUp() }
         card.tap()
         XCTAssertTrue(buy.waitForExistence(timeout: 10))
-        XCTAssertTrue(app.buttons["Restore"].exists, "Apple requires a Restore button")
+        XCTAssertTrue(app.buttons["Restore"].isHittable, "Apple requires a Restore button")
+        let screen = app.windows.firstMatch.frame
+        for button in [app.buttons["pro-close"], app.buttons["Restore"], buy] {
+            XCTAssertTrue(screen.contains(button.frame), "\(button) should be fully on screen")
+        }
         picture("page")
         app.buttons["What’s inside"].tap()
         XCTAssertTrue(app.staticTexts["Free vs Pro"].waitForExistence(timeout: 10))

@@ -96,6 +96,7 @@ private struct ProPage: View {
                                 .frame(height: geo.size.height + insets.top + insets.bottom)
                             ProDetails().id("details").padding(.bottom, 230 + insets.bottom)
                         }
+                        .frame(width: geo.size.width)
                     }
                     .scrollIndicators(.hidden)
                     .ignoresSafeArea()
@@ -148,13 +149,14 @@ private struct ProStory: View {
     var body: some View {
         let slide = Self.slides[index]
         ZStack {
-            ZStack {
-                GuideImage(name: slide.photo)
-                    .id(index)
-                    .transition(.push(from: .bottom))
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .clipped()
+            // An overlay, because a photo that fills the screen would otherwise make the page wider than it.
+            Color.clear
+                .overlay {
+                    GuideImage(name: slide.photo)
+                        .id(index)
+                        .transition(.push(from: .bottom))
+                }
+                .clipped()
             .animation(.easeInOut(duration: 0.52), value: index)
             .accessibilityHidden(true)
 
