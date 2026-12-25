@@ -1,0 +1,26 @@
+MyRoll organizes the photos and videos already on the iPhone. It has no account, server, ads or analytics, so no sign-in is needed. Please use a device with at least 20 photos, some from earlier years.
+
+WHY FULL PHOTO ACCESS
+The core feature is going through the whole library and filing it: favorites, albums, Trash, search and clean up. The system photo picker returns only copies of chosen items, so it cannot favorite, delete or add an item to an album. MyRoll also works with selected photos only. iOS then hides the user's albums from apps, so the Albums tab explains this and links to Settings. Photos are processed on the device and never uploaded by MyRoll.
+
+HOW TO TRY IT
+1. Finish the introduction and allow photo access.
+2. Sort tab (centre): swipe up for the next item, left to Trash, right to undo. Tap the heart to favorite.
+3. Tap Move, or hold it, to put the item in an album (Pro).
+
+MYROLL TRASH
+Swiping left hides an item inside MyRoll only. It stays in Apple Photos and can be restored in You > Trash. "Delete" there calls PhotoKit, so iOS asks the user to confirm, and the item then stays in Recently Deleted. The app says that Trash frees no space until it is emptied.
+
+LOCKED (PRO)
+In the album picker, choose Locked. MyRoll makes an encrypted copy in its own storage, checks it, then asks iOS to delete the original. iOS shows its own confirmation, and the original stays in Recently Deleted until cleared there. If the user refuses, the private copy is removed. Locked opens with Face ID or the passcode through LocalAuthentication; MyRoll receives no biometric data. Items can always be unlocked again, even if Pro is later refunded.
+
+MYROLL PRO
+One non-consumable purchase, product ID myroll_lifetime. To find it: Home > Get Pro, or You > Settings > MyRoll Pro, or tap any Pro feature, such as Move. Restore is at the top of the Pro page and again at its end.
+Free: sorting, Trash, undo, favorites, sharing, taking photos and videos with the camera.
+Pro: albums, tags, search, clean up, memories, photo and video editor, Locked.
+
+PERMISSIONS, EACH ASKED WHEN FIRST USED
+Photos: see above. Camera: only on the camera screen. Microphone: only for video sound. Face ID: only for Locked. Notifications: optional, off until turned on in Settings, and scheduled on the device. There are no push notifications.
+
+EXTENSIONS
+Home Screen widgets show the user's own photos. The share extension saves photos and videos the user shares to MyRoll. Neither contains ads or purchases.
