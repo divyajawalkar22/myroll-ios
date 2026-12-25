@@ -65,6 +65,9 @@ final class PhotoLibrary {
     // MARK: Access
 
     func requestAccess() async {
+        #if DEBUG
+        Self.hasAsked = true
+        #endif
         let status = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
         access = Self.map(status)
         if canRead { start() }
@@ -83,12 +86,18 @@ final class PhotoLibrary {
         PHPhotoLibrary.shared().presentLimitedLibraryPicker(from: root)
     }
 
+    #if DEBUG
+    private static var hasAsked = false
+    #endif
+
     static func map(_ status: PHAuthorizationStatus) -> Access {
         #if DEBUG
         // CI screenshots of states that a simulator can't be put in from outside.
         switch UserDefaults.standard.string(forKey: "screenshotAccess") {
         case "limited": return .limited
         case "denied": return .denied
+        // Before Apple's prompt, also on a simulator that already gave access.
+        case "ask" where !hasAsked: return .notDetermined
         default: break
         }
         #endif

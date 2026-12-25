@@ -9,8 +9,6 @@ enum Palette {
     static let panelRaised = Color(hex: 0x2A2A2F)
     /// Viewer background.
     static let stage = Color(hex: 0x050506)
-    /// Glow behind the logo on the launch screen.
-    static let revealGlow = Color(hex: 0x3A4619)
     /// Shown while a sample photo loads.
     static let placeholder = Color(hex: 0x0E0E10)
     /// Glow at the top of the photo access screen.

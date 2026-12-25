@@ -1,373 +1,402 @@
 import SwiftUI
-import UIKit
 
-/// Android `MyRollReveal`: logo scales in on a radial gradient; on first launch the wordmark slides out.
-struct SplashView: View {
-    let isFirstLaunch: Bool
-    let onFinished: () -> Void
+/// First-run onboarding: hook, mission, practice round, tab tour, photo access, the person's own roll in
+/// numbers, and MyRoll Pro. Android equivalent: `MyRollOnboarding`.
+struct OnboardingView: View {
+    /// Gets the tab to open.
+    let onFinished: (AppTab) -> Void
 
+    @Environment(PhotoLibrary.self) private var library
+    @Environment(ProStore.self) private var pro
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var logoScale: CGFloat = 0.9
-    @State private var showWordmark = false
+    @State private var flow = OnboardingFlow()
+    /// 1 when going on, -1 when going back. Decides from which side screens come.
+    @State private var direction: CGFloat = 1
+    @State private var isFinished = false
 
     var body: some View {
-        ZStack {
-            RadialGradient(colors: [Palette.revealGlow, Palette.ink], center: .center, startRadius: 10, endRadius: 420)
-                .ignoresSafeArea()
-            HStack(spacing: 12) {
-                Image("MyRollLogo")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 74, height: 74)
-                    .scaleEffect(logoScale)
-                if showWordmark {
-                    Text("MyRoll")
-                        .scaledFont(38, weight: .bold)
-                        .foregroundStyle(.white)
-                        .transition(.move(edge: .leading).combined(with: .opacity))
+        GeometryReader { geo in
+            let insets = geo.safeAreaInsets
+            let frame = OnboardingFrame(width: geo.size.width + insets.leading + insets.trailing,
+                                        height: geo.size.height + insets.top + insets.bottom,
+                                        top: insets.top, bottom: insets.bottom)
+            ZStack {
+                Palette.ink.ignoresSafeArea()
+                if flow.step == .unlock {
+                    ProPage(onContinueFree: finish)
+                        .transition(turn(frame.width))
+                } else {
+                    Color.clear
+                        .overlay {
+                            screen
+                                .frame(width: frame.width, height: frame.height)
+                                .clipped()
+                        }
+                        .ignoresSafeArea()
+                        .id(flow.step)
+                        .transition(turn(frame.width))
                 }
             }
-        }
-        .task {
-            let first = isFirstLaunch && !reduceMotion
-            withAnimation(.easeOut(duration: first ? 0.38 : 0.22)) { logoScale = 1 }
-            if first {
-                try? await Task.sleep(nanoseconds: 220_000_000)
-                withAnimation(.easeOut(duration: 0.3)) { showWordmark = true }
-                try? await Task.sleep(nanoseconds: 650_000_000)
-            } else {
-                try? await Task.sleep(nanoseconds: 320_000_000)
+            .overlay(alignment: .leading) {
+                if flow.canGoBack { backEdge }
             }
-            onFinished()
+            .environment(\.onboardingFrame, frame)
+            .environment(\.staysStill, reduceMotion || Self.isStillForTests)
+        }
+        .accessibilityAction(.escape) { goBack() }
+        // Buying or restoring Pro ends onboarding. "You're Pro." then shows over the app.
+        .onChange(of: pro.isPro) {
+            if pro.isPro, flow.step == .unlock { finish() }
+        }
+        .onDisappear { SampleImageLoader.shared.clear() }
+    }
+
+    /// Xcode's UI tests wait until nothing moves, which never happens here without this.
+    private static var isStillForTests: Bool {
+        #if DEBUG
+        return UserDefaults.standard.string(forKey: "onboardingStill") == "YES"
+        #else
+        return false
+        #endif
+    }
+
+    @ViewBuilder
+    private var screen: some View {
+        switch flow.step {
+        case .hook: HookStep { goOn(from: .hook) }
+        case .mission: MissionStep(selected: flow.missions, onToggle: { flow.toggle($0) }, onContinue: { goOn(from: .mission) })
+        case .practice: PracticeStep { goOn(from: .practice) }
+        case .tour: TabTourStep { goOn(from: .tour) }
+        case .access: AccessStep(onGranted: { goOn(from: .access) }, onNotNow: finish)
+        case .roll: RollStep { goOn(from: .roll) }
+        case .unlock: EmptyView()
+        }
+    }
+
+    // MARK: Moving between screens
+
+    private func turn(_ width: CGFloat) -> AnyTransition {
+        guard !reduceMotion else { return .opacity }
+        return .asymmetric(
+            insertion: .offset(x: width / 4 * direction).combined(with: .opacity),
+            removal: .offset(x: -width / 4 * direction).combined(with: .opacity)
+        )
+    }
+
+    /// `step` is the screen that asked, so a second tap during the change does nothing.
+    private func goOn(from step: OnboardingStep) {
+        guard flow.step == step else { return }
+        guard let next = flow.next(canRead: library.canRead, isPro: pro.isPro) else { return finish() }
+        open(next, from: step, direction: 1)
+    }
+
+    private func goBack() {
+        guard let previous = flow.previous(canRead: library.canRead) else { return }
+        open(previous, from: flow.step, direction: -1)
+    }
+
+    private func open(_ next: OnboardingStep, from step: OnboardingStep, direction: CGFloat) {
+        self.direction = direction
+        // One moment later, so the screen that leaves already knows its new direction.
+        Task {
+            guard flow.step == step else { return }
+            withAnimation(Motion.standard(0.36)) { flow.open(next) }
+        }
+    }
+
+    private func finish() {
+        guard !isFinished else { return }
+        isFinished = true
+        onFinished(flow.startTab(isPro: pro.isPro))
+    }
+
+    /// iOS has no back button like Android's, so a swipe from the left edge goes back.
+    private var backEdge: some View {
+        Color.clear
+            .frame(width: 18)
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 12).onEnded { value in
+                    if value.translation.width > 50, value.translation.width > abs(value.translation.height) { goBack() }
+                }
+            )
+            .ignoresSafeArea()
+            .accessibilityHidden(true)
+    }
+}
+
+// MARK: - 1. Hook
+
+/// A wall of photos fills the screen, then gathers into a small phone that is already scrolling them as a feed.
+/// Android equivalent: `HookScreen`.
+private struct HookStep: View {
+    let onNext: () -> Void
+
+    @Environment(\.staysStill) private var staysStill
+    @State private var gather = 0.0
+    @State private var late = 0.0
+    @State private var page = 0
+
+    var body: some View {
+        HookStage(gather: staysStill ? 1 : gather, late: staysStill ? 1 : late, page: $page, onNext: onNext)
+            .task { await play() }
+    }
+
+    private func play() async {
+        guard !staysStill else { return }
+        try? await Task.sleep(nanoseconds: 450_000_000)
+        guard !Task.isCancelled else { return }
+        withAnimation(Motion.glide(1.9)) { gather = 1 }
+        try? await Task.sleep(nanoseconds: 1_900_000_000)
+        guard !Task.isCancelled else { return }
+        withAnimation(Motion.standard(0.5)) { late = 1 }
+        try? await Task.sleep(nanoseconds: 500_000_000)
+        // The phone keeps scrolling on its own, like a feed left running.
+        while !Task.isCancelled {
+            try? await Task.sleep(nanoseconds: 1_900_000_000)
+            guard !Task.isCancelled else { return }
+            withAnimation(Motion.glide(0.52)) { page += 1 }
+            try? await Task.sleep(nanoseconds: 520_000_000)
         }
     }
 }
 
-/// Android `SortOnboarding`: an 8-step interactive demo on sample photos.
-struct DemoGuideView: View {
-    let onFinished: () -> Void
+private struct HookStage: View, Animatable {
+    /// 0: the wall fills the screen. 1: the phone has settled.
+    var gather: Double
+    /// The title and the button arriving.
+    var late: Double
+    @Binding var page: Int
+    let onNext: () -> Void
 
-    fileprivate struct Sample: Identifiable, Equatable {
-        let id: String
-        let title: String
-        var favorite: Bool
+    @Environment(\.onboardingFrame) private var frame
+
+    var animatableData: AnimatablePair<Double, Double> {
+        get { AnimatablePair(gather, late) }
+        set {
+            gather = newValue.first
+            late = newValue.second
+        }
     }
-
-    private static let steps: [(tab: String, text: String)] = [
-        ("Sort", "Swipe up for the next photo. Swipe down to go back."),
-        ("Sort", "Swipe left. Let go when you see Release to trash."),
-        ("Sort", "Tap the heart to keep a favorite close."),
-        ("Sort", "Tap Move for all albums. Hold, slide, and release for a quick move."),
-        ("Sort", "Tap Tag and add a word you’ll remember."),
-        ("Search", "Search for Birthday day to find the photo you just tagged."),
-        ("Home", "See a Daily Memory, recent photos, and your gallery activity."),
-        ("You", "Find Favorites, restore photos from Trash, or open Settings."),
-    ]
-
-    @State private var step = 0
-    @State private var userInteracted = false
-    @State private var samples: [Sample] = [
-        Sample(id: "guide_travel", title: "Mountain lake", favorite: false),
-        Sample(id: "guide_pet", title: "Favorite pup", favorite: true),
-        Sample(id: "guide_birthday", title: "Birthday", favorite: false),
-        Sample(id: "guide_forest", title: "Forest", favorite: false),
-    ]
-    @State private var index = 0
-    @State private var dragOffset: CGSize = .zero
-    @State private var hint: String?
-    @State private var searchText = ""
-
-    private var tabName: String { Self.steps[step].tab }
 
     var body: some View {
-        VStack(spacing: 0) {
-            topBar
-            ZStack {
-                switch tabName {
-                case "Search": demoSearch
-                case "Home": demoHome
-                case "You": demoYou
-                default: demoStage
-                }
-                if let hint {
-                    VStack {
-                        Spacer()
-                        Text(hint)
-                            .scaledFont(13, weight: .medium)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 10)
-                            .background(Palette.panelRaised, in: RoundedRectangle(cornerRadius: 10))
-                            .padding(.bottom, 14)
+        let g = CGFloat(gather)
+        // Android's phone is 220 of 390 wide and 424 of 844 high.
+        let phoneWidth: CGFloat = frame.width * (1 - g * 0.436)
+        let phoneHeight: CGFloat = frame.height * (1 - g * 0.498)
+        let shape = RoundedRectangle(cornerRadius: 34 * g)
+        ZStack(alignment: .topLeading) {
+            Palette.ink
+
+            // Behind the phone: the same wall, dim.
+            if gather > 0 {
+                DriftingWall(corner: 12).opacity(0.32 * gather).transition(.identity)
+                RadialGradient(stops: [
+                    .init(color: Palette.ink.opacity(0.2), location: 0), .init(color: Palette.ink.opacity(0.85), location: 0.62),
+                    .init(color: Palette.ink.opacity(0.85), location: 1),
+                ], center: UnitPoint(x: 0.5, y: 0.46), startRadius: 0, endRadius: hypot(frame.width / 2, frame.height * 0.54))
+                    .opacity(gather)
+                    .transition(.identity)
+            }
+
+            HookFeed(page: $page)
+                .overlay {
+                    if gather < 1 {
+                        DriftingWall(corner: 8)
+                            .background(Palette.ink)
+                            .opacity(1 - Motion.clamp((gather - 0.55) / 0.4))
+                            .transition(.identity)
                     }
-                    .transition(.opacity)
                 }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .clipped()
-            bottomPanel
-        }
-        .background(Palette.ink.ignoresSafeArea())
-        .task(id: step) { await autoPlay() }
-        .task(id: hint) {
-            guard hint != nil else { return }
-            try? await Task.sleep(nanoseconds: 1_600_000_000)
-            withAnimation { hint = nil }
+                .frame(width: phoneWidth, height: phoneHeight)
+                .background(Palette.panel)
+                .clipShape(shape)
+                .overlay { shape.strokeBorder(Palette.panelRaised, lineWidth: 6 * g) }
+                .offset(x: (frame.width - phoneWidth) / 2, y: frame.height * 196 / 844 * g)
+                .allowsHitTesting(gather >= 1)
+                .accessibilityHidden(true)
+
+            OnboardingProgress(step: .hook).opacity(late)
+
+            TightTitle(text: "Your roll,\nas a feed.", size: 30, lineHeight: 32, alignment: .center)
+                .frame(maxWidth: .infinity)
+                .padding(.top, max(frame.height * 92 / 844, frame.top + 30))
+                .opacity(late)
+                .offset(y: (1 - CGFloat(late)) * 16)
+
+            VoltButton(title: "Let’s go", isEnabled: late > 0.5, action: onNext)
+                .accessibilityIdentifier("onboarding-start")
+                .padding(.horizontal, 22)
+                .padding(.bottom, frame.bottom + 32)
+                .frame(maxHeight: .infinity, alignment: .bottom)
+                .opacity(late)
+                .offset(y: (1 - CGFloat(late)) * 16)
         }
     }
+}
 
-    // MARK: Chrome
+/// Full-size photos that scroll one at a time, by themselves or with a swipe.
+private struct HookFeed: View {
+    private static let photos: [SampleImage] = [.dogTulips, .catBench, .deer, .candles, .lakeTrail, .peak]
 
-    private var topBar: some View {
-        HStack(spacing: 10) {
-            Text("DEMO")
-                .scaledFont(10, weight: .bold)
-                .foregroundStyle(Palette.ink)
-                .padding(.horizontal, 7)
-                .padding(.vertical, 4)
-                .background(Palette.lime, in: RoundedRectangle(cornerRadius: 6))
-            VStack(alignment: .leading, spacing: 2) {
-                Text("MyRoll quick guide").scaledFont(14, weight: .semibold)
-                Text("Sample photos · \(tabName) \(step + 1) of \(Self.steps.count)")
-                    .scaledFont(11)
-                    .foregroundStyle(Palette.muted)
-            }
-            Spacer()
-            Button("Skip demo", action: onFinished)
-                .scaledFont(13, weight: .medium)
-                .foregroundStyle(Palette.muted)
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .background(Palette.panelRaised)
-    }
+    @Binding var page: Int
+    @State private var drag: CGFloat = 0
 
-    private var bottomPanel: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(Self.steps[step].text)
-                .scaledFont(14)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            HStack {
-                Button("Back") { go(to: step - 1) }
-                    .foregroundStyle(Palette.muted)
-                    .disabled(step == 0)
-                Spacer()
-                Button(step == Self.steps.count - 1 ? "Finish demo" : "Next step") {
-                    if step == Self.steps.count - 1 { onFinished() } else { go(to: step + 1) }
-                }
-                .scaledFont(14, weight: .semibold)
-                .foregroundStyle(Palette.ink)
-                .padding(.horizontal, 18)
-                .frame(minHeight: 44)
-                .background(Palette.lime, in: RoundedRectangle(cornerRadius: 12))
-            }
-        }
-        .padding(16)
-        .background(Palette.panel)
-    }
-
-    private func go(to newStep: Int) {
-        guard newStep >= 0, newStep < Self.steps.count else { return }
-        withAnimation(.easeInOut(duration: 0.25)) { step = newStep }
-    }
-
-    private func show(_ text: String) {
-        Haptics.tick()
-        withAnimation { hint = text }
-    }
-
-    /// Steps 1–4 advance by themselves every 3.15 s until the user interacts (as on Android).
-    private func autoPlay() async {
-        if step == 2 {
-            try? await Task.sleep(nanoseconds: 560_000_000)
-            if !userInteracted { toggleFavorite(auto: true) }
-        }
-        if step == 5 {
-            searchText = ""
-            try? await Task.sleep(nanoseconds: 400_000_000)
-            for character in "Birthday day" {
-                guard !Task.isCancelled else { return }
-                searchText.append(character)
-                try? await Task.sleep(nanoseconds: 55_000_000)
-            }
-        }
-        guard step < 4, !userInteracted else { return }
-        try? await Task.sleep(nanoseconds: 3_150_000_000)
-        if !Task.isCancelled, !userInteracted { go(to: step + 1) }
-    }
-
-    // MARK: Demo screens
-
-    private var current: Sample? { samples.indices.contains(index) ? samples[index] : samples.first }
-
-    private var demoStage: some View {
+    var body: some View {
         GeometryReader { geo in
-            ZStack(alignment: .bottomTrailing) {
-                Palette.stage
-                if let current {
-                    GuideImage(name: current.id)
-                        .frame(width: geo.size.width, height: geo.size.height)
-                        .clipped()
-                        .offset(x: min(dragOffset.width, 0), y: dragOffset.height * 0.6)
-                        .id(current.id)
-                        .transition(.opacity)
-                    if dragOffset.width < -40 {
-                        ReleaseToTrashPill(progress: min(1, -dragOffset.width / (geo.size.width * 0.36)))
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                            .padding(.leading, 18)
-                    }
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(current.title).scaledFont(14, weight: .medium)
-                        Text("Sample photo").scaledFont(11).foregroundStyle(Palette.muted)
-                    }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
-                    .background(Palette.ink.opacity(0.6), in: RoundedRectangle(cornerRadius: 14))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-                    .padding(12)
-
-                    VStack(spacing: 9) {
-                        RailButton(icon: current.favorite ? "heart.fill" : "heart", title: "Favorite",
-                                   tint: current.favorite ? Palette.heart : Palette.softWhite) { toggleFavorite(auto: false) }
-                        RailButton(icon: "tag", title: "Tag") { interact(); show("Tagged Birthday") }
-                        RailButton(icon: "paperplane.fill", title: "Move", tint: Palette.lime, size: 50, background: Palette.moveButton) {
-                            interact(); show("Moved to Birthday")
-                        }
-                        RailButton(icon: "square.and.arrow.up", title: "Share") { interact(); show("Share a photo") }
-                    }
-                    .padding(.trailing, 10)
-                    .padding(.bottom, 70)
+            let height = geo.size.height
+            ZStack {
+                ForEach(max(page - 1, 0)...(page + 1), id: \.self) { index in
+                    SamplePhoto(photo: Self.photos[index % Self.photos.count], width: 1080)
+                        .frame(width: geo.size.width, height: height)
+                        .offset(y: CGFloat(index - page) * height + drag)
+                        .transition(.identity)
                 }
             }
             .contentShape(Rectangle())
             .gesture(
-                DragGesture(minimumDistance: 15)
-                    .onChanged { dragOffset = $0.translation }
+                DragGesture()
+                    .onChanged { drag = $0.translation.height }
                     .onEnded { value in
-                        interact()
-                        let dx = value.translation.width, dy = value.translation.height
-                        if dx < -geo.size.width * 0.36, abs(dx) > abs(dy) * 1.25 {
-                            trashCurrent()
-                        } else if abs(dy) > abs(dx) * 1.25, abs(dy) > 26 {
-                            withAnimation(.easeOut(duration: 0.3)) {
-                                index = dy < 0 ? min(index + 1, samples.count - 1) : max(index - 1, 0)
+                        let moved = value.translation.height
+                        withAnimation(Motion.glide(0.3)) {
+                            drag = 0
+                            if moved < -height * 0.2 {
+                                page += 1
+                            } else if moved > height * 0.2, page > 0 {
+                                page -= 1
                             }
                         }
-                        withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { dragOffset = .zero }
                     }
             )
         }
     }
+}
 
-    private var demoSearch: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 10) {
-                Image(systemName: "magnifyingglass").foregroundStyle(Palette.muted)
-                Text(searchText.isEmpty ? "Search your gallery" : searchText)
-                    .foregroundStyle(searchText.isEmpty ? Palette.muted : Palette.softWhite)
-                Spacer()
+// MARK: - 2. Mission
+
+/// Four photo tiles; pick one or more. Android equivalent: `MissionScreen`.
+private struct MissionStep: View {
+    let selected: [Mission]
+    let onToggle: (Mission) -> Void
+    let onContinue: () -> Void
+
+    @Environment(\.onboardingFrame) private var frame
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            OnboardingTopBar(step: .mission, onSkip: onContinue)
+            VStack(alignment: .leading, spacing: 10) {
+                TightTitle(text: "What’s the\nmission?", size: 30, lineHeight: 32)
+                Text("Pick one or more.").scaledFont(15).foregroundStyle(Palette.muted)
             }
-            .padding(.horizontal, 14)
-            .frame(height: 50)
-            .background(Palette.panel, in: RoundedRectangle(cornerRadius: 15))
-            if searchText.count >= 8 {
-                Text("1 match").scaledFont(12).foregroundStyle(Palette.muted)
-                GuideImage(name: "guide_birthday")
-                    .frame(width: 120, height: 120)
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
-                    .overlay(alignment: .bottomLeading) {
-                        Text("Birthday day")
-                            .scaledFont(10, weight: .semibold)
-                            .padding(5)
-                            .background(Palette.lime, in: Capsule())
-                            .foregroundStyle(Palette.ink)
-                            .padding(6)
-                    }
+            .padding(.horizontal, 22)
+            .padding(.top, 6)
+            .padding(.bottom, 22)
+
+            // The tiles fill the space between the title and the button.
+            VStack(spacing: 10) {
+                row(.cleanUp, .relive, delay: 0)
+                row(.findAnything, .getOrganized, delay: 0.16)
             }
-            Spacer()
+            .padding(.horizontal, 16)
+            .frame(maxHeight: .infinity)
+
+            VoltButton(title: selected.isEmpty ? "Tap to pick" : "Continue", isEnabled: !selected.isEmpty, action: onContinue)
+                .accessibilityIdentifier("mission-continue")
+                .padding(.horizontal, 22)
+                .padding(.top, 16)
+                .padding(.bottom, frame.bottom + 28)
         }
-        .padding(18)
     }
 
-    private var demoHome: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            ZStack(alignment: .bottomLeading) {
-                GuideImage(name: "guide_travel").frame(height: 176).clipped()
-                LinearGradient(colors: [.clear, Palette.ink.opacity(0.87)], startPoint: .top, endPoint: .bottom)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("✦ DAILY MEMORY").scaledFont(9, weight: .bold).foregroundStyle(Palette.lime)
-                    Text("Mountain lake").scaledFont(15, weight: .semibold)
-                    Text("1 year ago today").scaledFont(11).foregroundStyle(Palette.muted)
-                }
-                .padding(14)
-            }
-            .frame(height: 176)
-            .clipShape(RoundedRectangle(cornerRadius: 22))
-            HStack(alignment: .bottom, spacing: 6) {
-                ForEach(Array([0.3, 0.6, 0.18, 1.0, 0.45, 0.08, 0.7].enumerated()), id: \.offset) { _, value in
-                    RoundedRectangle(cornerRadius: 8)
-                        .fill(value > 0.1 ? Palette.lime : Palette.panelRaised)
-                        .frame(height: 88 * value)
-                }
-            }
-            .frame(height: 88)
-            .card()
-            Spacer()
+    private func row(_ first: Mission, _ second: Mission, delay: Double) -> some View {
+        HStack(spacing: 10) {
+            MissionTile(mission: first, isSelected: selected.contains(first)) { onToggle(first) }.riseAsTile(delay: delay)
+            MissionTile(mission: second, isSelected: selected.contains(second)) { onToggle(second) }.riseAsTile(delay: delay + 0.08)
         }
-        .padding(18)
-    }
-
-    private var demoYou: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 8) {
-                Text("Favorites").padding(.horizontal, 14).padding(.vertical, 8)
-                    .background(Palette.panelRaised, in: Capsule()).foregroundStyle(Palette.lime)
-                Text("Trash").padding(.horizontal, 14).padding(.vertical, 8)
-                    .background(Palette.panel, in: Capsule()).foregroundStyle(Palette.muted)
-            }
-            .scaledFont(13, weight: .semibold)
-            HStack(spacing: 4) {
-                ForEach(samples.filter(\.favorite)) { sample in
-                    GuideImage(name: sample.id).frame(width: 110, height: 110).clipShape(RoundedRectangle(cornerRadius: 8))
-                }
-            }
-            Spacer()
-        }
-        .padding(18)
-    }
-
-    // MARK: Actions
-
-    private func interact() { userInteracted = true }
-
-    private func toggleFavorite(auto: Bool) {
-        if !auto { interact() }
-        guard samples.indices.contains(index) else { return }
-        samples[index].favorite.toggle()
-        show(samples[index].favorite ? "Added to Favorites" : "Removed from Favorites")
-    }
-
-    private func trashCurrent() {
-        guard samples.count > 1, samples.indices.contains(index) else { return }
-        withAnimation { _ = samples.remove(at: index); index = min(index, samples.count - 1) }
-        show("Moved to Trash")
     }
 }
 
-/// Red "RELEASE TO TRASH" pill (Android: #FF476F at 88%, grows with progress).
-struct ReleaseToTrashPill: View {
-    let progress: CGFloat
+private struct MissionTile: View {
+    let mission: Mission
+    let isSelected: Bool
+    let onToggle: () -> Void
+
+    @Environment(\.staysStill) private var staysStill
+
+    private var photo: SampleImage {
+        switch mission {
+        case .cleanUp: return .scarfCat
+        case .relive: return .sunset
+        case .findAnything: return .birthdayWall
+        case .getOrganized: return .livingRoom
+        }
+    }
 
     var body: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "xmark").scaledFont(12, weight: .bold)
-            Text("RELEASE TO TRASH").scaledFont(10, weight: .bold).kerning(0.5)
+        let shape = RoundedRectangle(cornerRadius: 24)
+        Button {
+            Haptics.tick()
+            onToggle()
+        } label: {
+            SamplePhoto(photo: photo, width: 480)
+                // Not picked: a little darker and paler.
+                .saturation(isSelected ? 1 : 0.7)
+                .colorMultiply(isSelected ? .white : Color(white: 0.8))
+                .scaleEffect(isSelected ? 1.08 : 1)
+                .animation(staysStill ? nil : Motion.glide(1.2), value: isSelected)
+                .overlay {
+                    LinearGradient(stops: [.init(color: .clear, location: 0.4), .init(color: Palette.ink.opacity(0.9), location: 1)],
+                                   startPoint: .top, endPoint: .bottom)
+                }
+                .overlay(alignment: .bottomLeading) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Image(systemName: mission.icon)
+                            .font(.system(size: 16, weight: .medium))
+                            .foregroundStyle(Palette.lime)
+                            .frame(width: 34, height: 34)
+                            .background(Palette.panel.opacity(0.7), in: Circle())
+                        Text(mission.label)
+                            .scaledFont(18, weight: .heavy)
+                            .kerning(-0.4)
+                            .foregroundStyle(Palette.softWhite)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                    }
+                    .padding(14)
+                }
+                .clipShape(shape)
+                .overlay {
+                    shape.strokeBorder(Palette.lime, lineWidth: 3)
+                        .opacity(isSelected ? 1 : 0)
+                        .animation(.linear(duration: 0.25), value: isSelected)
+                }
+                .overlay(alignment: .topTrailing) {
+                    if isSelected {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 14, weight: .bold))
+                            .foregroundStyle(Palette.onLime)
+                            .frame(width: 30, height: 30)
+                            .background(Palette.lime, in: Circle())
+                            .popCheck()
+                            .padding(12)
+                    }
+                }
+                .contentShape(shape)
         }
-        .foregroundStyle(.white)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 9)
-        .background(Palette.trashRed.opacity(0.88), in: RoundedRectangle(cornerRadius: 12))
-        .opacity(0.45 + 0.55 * progress)
-        .scaleEffect(0.92 + 0.08 * progress)
+        .buttonStyle(TileButtonStyle())
+        .accessibilityLabel(mission.label)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityIdentifier("mission-\(mission.rawValue)")
+    }
+}
+
+/// Shrinks under the finger and springs back.
+private struct TileButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.95 : 1)
+            .animation(.spring(response: 0.31, dampingFraction: 0.5), value: configuration.isPressed)
     }
 }

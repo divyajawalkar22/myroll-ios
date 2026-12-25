@@ -1,14 +1,13 @@
 import SwiftUI
 
-/// App start, matching Android `MainActivity`: splash → demo guide (first launch) → photo access → tabs.
+/// App start, matching Android `MainActivity`: onboarding (first launch) → photo access → tabs.
 struct RootView: View {
     @Environment(PhotoLibrary.self) private var library
     @Environment(MetadataStore.self) private var metadata
     @Environment(ProStore.self) private var pro
-    @AppStorage("hasSeenOnboarding") private var hasSeenOnboarding = false
-    @AppStorage("hasLaunchedBefore") private var hasLaunchedBefore = false
+    @Environment(AppRouter.self) private var router
+    @AppStorage(OnboardingFlow.seenKey) private var hasSeenOnboarding = false
     @Environment(\.scenePhase) private var scenePhase
-    @State private var showSplash = true
     @State private var identity = IdentityKeeper()
     /// The user refused photo access and chose to look around anyway. Asked again on the next launch.
     @State private var browsesWithoutAccess = false
@@ -16,15 +15,16 @@ struct RootView: View {
     var body: some View {
         ZStack {
             Palette.ink.ignoresSafeArea()
-            if showSplash {
-                SplashView(isFirstLaunch: !hasLaunchedBefore) {
-                    hasLaunchedBefore = true
-                    withAnimation(.easeOut(duration: 0.25)) { showSplash = false }
+            if !hasSeenOnboarding {
+                OnboardingView { tab in
+                    router.selectedTab = tab
+                    withAnimation {
+                        // Without access here, the user just chose "Not now".
+                        browsesWithoutAccess = !library.canRead
+                        hasSeenOnboarding = true
+                    }
                 }
                 .transition(.opacity)
-            } else if !hasSeenOnboarding {
-                DemoGuideView { withAnimation { hasSeenOnboarding = true } }
-                    .transition(.opacity)
             } else if !library.canRead && !browsesWithoutAccess {
                 PermissionLandingView { withAnimation { browsesWithoutAccess = true } }
                     .transition(.opacity)

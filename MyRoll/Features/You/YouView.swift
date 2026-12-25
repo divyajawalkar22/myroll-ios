@@ -311,7 +311,7 @@ private struct StorageBar: View {
 struct SettingsView: View {
     @Environment(PhotoLibrary.self) private var library
     @Environment(ProStore.self) private var pro
-    @AppStorage("hasSeenOnboarding") private var hasSeenOnboarding = true
+    @AppStorage(OnboardingFlow.seenKey) private var hasSeenOnboarding = true
 
     private var accessLabel: String {
         switch library.access {
