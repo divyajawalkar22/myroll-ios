@@ -36,7 +36,7 @@ final class PhotoLibrary {
     private(set) var revision = 0
     /// MyRoll Trash. iOS apps cannot restore from "Recently Deleted",
     /// so MyRoll keeps its own recoverable trash and only deletes for real when the user empties it.
-    private(set) var trash = TrashLedger()
+    private(set) var trash = TrashLedger(shared: AppGroup.defaults)
     private(set) var recentAlbumIDs: [String] = []
 
     let sizes = FileSizes()

@@ -62,6 +62,12 @@ final class AppRouter {
     var sortPosition: SortPosition?
     /// Hidden while the Sort viewer is in full-screen mode.
     var hidesTabBar = false
+    /// A widget tap that hasn't been opened yet.
+    var widgetLink: WidgetLink?
+    /// The photo or day from a widget that Home should open. It clears this once done.
+    var homeRequest: WidgetLink?
+    /// Goes up when an open viewer should close.
+    var closesViewer = 0
     /// The bar steps aside while the user scrolls down a list.
     var barScrolledAway = false
 

@@ -38,6 +38,10 @@ private struct MediaViewerPresenter: ViewModifier {
                 .preferredColorScheme(.dark)
                 .tint(Palette.lime)
         }
+        .onChange(of: router.closesViewer) {
+            // Closing a viewer would also close what is open above it, such as an unsaved edit.
+            if request != nil, UIApplication.shared.topViewController?.presentingViewController?.presentingViewController == nil { request = nil }
+        }
     }
 }
 
@@ -582,16 +586,13 @@ struct CreateAlbumAlert: ViewModifier {
     }
 
     private func create() {
-        let clean = name.replacingOccurrences(of: "/", with: " ")
-            .split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        let text = name
         name = ""
-        let trimmed = String(clean.prefix(48))
-        guard !trimmed.isEmpty else {
-            errorMessage = "Enter an album name."
-            return
-        }
-        if library.userAlbums.contains(where: { $0.title.caseInsensitiveCompare(trimmed) == .orderedSame }) {
-            errorMessage = "An album with that name already exists."
+        let trimmed: String
+        switch AlbumName.check(text, existing: library.userAlbums.map(\.title)) {
+        case .success(let checked): trimmed = checked
+        case .failure(let problem):
+            errorMessage = problem.errorDescription
             return
         }
         Task {
