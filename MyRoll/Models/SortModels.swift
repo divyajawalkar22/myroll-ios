@@ -98,6 +98,21 @@ enum SizeOrder {
     }
 }
 
+/// Sliding a finger along the tab bar. Android equivalent: `TabSlide`.
+enum TabSlide {
+    /// Where `x` falls on a bar this wide, in tabs: 0 is the middle of the first one.
+    static func position(at x: CGFloat, width: CGFloat, count: Int) -> Double {
+        guard width > 0, count > 0 else { return 0 }
+        return min(max(Double(x / width) * Double(count) - 0.5, 0), Double(count - 1))
+    }
+
+    /// Icons grow as the finger passes over them.
+    static func scale(tab: Int, finger: Double?) -> Double {
+        guard let finger else { return 1 }
+        return 1 + 0.2 * max(0, 1 - abs(Double(tab) - finger))
+    }
+}
+
 /// Decides when the tab bar steps aside: away while scrolling down, back when scrolling up or at the top.
 struct TabBarScrollTracker {
     private static let travel: CGFloat = 24

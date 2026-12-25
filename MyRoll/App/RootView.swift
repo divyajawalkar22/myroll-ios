@@ -58,6 +58,11 @@ struct MainTabView: View {
     @Environment(PhotoLibrary.self) private var library
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var recap: SessionRecap?
+    /// The tab the user last stayed on. Sliding past Sort isn't leaving it.
+    @State private var settledTab: AppTab?
+    /// A tab that was just chosen eases in from the side it sits on.
+    @State private var entered = 1.0
+    @State private var enterFrom: CGFloat = 1
 
     private var showsBar: Bool { !router.hidesTabBar && !router.barScrolledAway }
 
@@ -73,6 +78,8 @@ struct MainTabView: View {
                     .allowsHitTesting(router.selectedTab == tab)
                     .accessibilityHidden(router.selectedTab != tab || router.sortMenuOpen)
             }
+            .opacity(0.35 + 0.65 * entered)
+            .offset(x: (1 - entered) * enterFrom * 70)
 
             if router.sortMenuOpen {
                 Palette.ink.opacity(0.62)
@@ -94,10 +101,27 @@ struct MainTabView: View {
             .ignoresSafeArea(.keyboard, edges: .bottom)
         }
         .animation(.easeInOut(duration: 0.2), value: showsBar)
-        .onChange(of: router.selectedTab) { previous, _ in
-            if previous == .sort { recap = router.sortSession.takeRecap(in: library) }
+        .onAppear { settledTab = router.selectedTab }
+        .onChange(of: router.selectedTab) { previous, now in
+            enter(now, from: previous)
+            settle()
         }
+        .onChange(of: router.isSlidingTabs) { settle() }
         .sheet(item: $recap) { SessionRecapSheet(recap: $0) }
+    }
+
+    private func settle() {
+        guard !router.isSlidingTabs, settledTab != router.selectedTab else { return }
+        if settledTab == .sort { recap = router.sortSession.takeRecap(in: library) }
+        settledTab = router.selectedTab
+    }
+
+    private func enter(_ tab: AppTab, from previous: AppTab) {
+        guard !reduceMotion, let new = AppTab.allCases.firstIndex(of: tab), let old = AppTab.allCases.firstIndex(of: previous) else { return }
+        enterFrom = new > old ? 1 : -1
+        entered = 0
+        // In the next moment, so the start is drawn first.
+        Task { withAnimation(.easeOut(duration: 0.2)) { entered = 1 } }
     }
 
     @ViewBuilder

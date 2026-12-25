@@ -485,21 +485,31 @@ struct GuidelinesView: View {
 }
 
 struct PrivacyView: View {
+    private struct Part {
+        let title: String
+        let text: String
+        init(_ title: String, _ text: String) { self.title = title; self.text = text }
+    }
+
+    /// In short, what `docs/app-store/PRIVACY-POLICY-IPHONE.md` says. Keep the two in step.
+    private static let parts = [
+        Part("In short", "MyRoll does not collect your data. Your photos, videos, albums and tags are never sent to us. There is no MyRoll account, no server, no ads and no tracking."),
+        Part("Your photos and videos", "MyRoll uses the photo access you give it to show, sort, edit and organize your library. Favorites, albums and edits are saved in Apple Photos. Tags, album order, covers, your profile and the Trash list stay in the app. Clean up suggestions are worked out on your iPhone, and nothing is deleted by itself. If you share an item, iOS gives it to the app you choose."),
+        Part("Camera and microphone", "The camera is used only while MyRoll Camera is open. The microphone is used only to record sound in your videos. What you take is saved to Apple Photos."),
+        Part("Locked album", "Locked keeps an encrypted copy inside MyRoll, then removes the original from Photos after you confirm. Photos keeps the original in Recently Deleted until you clear it there. iOS checks Face ID, Touch ID or your passcode; MyRoll never sees them. Deleting MyRoll deletes locked photos, and a new iPhone can open them only if the backup carried the key, so unlock them first."),
+        Part("Widgets and notifications", "Widgets and notifications are made on your iPhone from your own library. Notifications are off until you turn them on."),
+        Part("MyRoll Pro", "Pro is a one-time purchase through Apple, which handles the payment. MyRoll only asks Apple, on your iPhone, whether you own it."),
+        Part("Questions", "MyRoll is developed by Divya Jawalkar. For privacy questions, contact divyajawalkarpc@gmail.com."),
+    ]
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Text("Effective date: 31 October 2026").scaledFont(12).foregroundStyle(Palette.muted)
-                Text("Your photos and videos").scaledFont(17, weight: .semibold)
-                Text("MyRoll uses the access you grant to view and organize photos and videos in your iPhone's Photos library. Media actions, tags, album preferences and profile settings are stored or processed on your device. MyRoll does not upload your media or send app-usage analytics to its developer or any service. If you choose Share, iOS sends the item to the app you select.")
-                    .foregroundStyle(Palette.muted)
-                Text("Information collection").scaledFont(17, weight: .semibold)
-                Text("MyRoll does not create accounts, collect your email address or age, or send usage analytics. Album names, file names, tags, album covers and profile settings stay on this device.")
-                    .foregroundStyle(Palette.muted)
-                Text("Locked album").scaledFont(17, weight: .semibold)
-                Text("Locked keeps an encrypted copy inside MyRoll, then removes the original from Photos after you confirm. Photos keeps the original in Recently Deleted until you clear it there. iOS checks Face ID, Touch ID or your passcode; MyRoll never sees them. Deleting MyRoll deletes locked photos, and a new iPhone can open them only if the backup carried the key, so unlock them first.")
-                    .foregroundStyle(Palette.muted)
-                Text("MyRoll is developed by Divya Jawalkar. For privacy questions, contact divyajawalkarpc@gmail.com.")
-                    .foregroundStyle(Palette.muted)
+                Text("Updated 25 December 2026").scaledFont(12).foregroundStyle(Palette.muted)
+                ForEach(Self.parts, id: \.title) { part in
+                    Text(part.title).scaledFont(17, weight: .semibold).accessibilityAddTraits(.isHeader)
+                    Text(part.text).foregroundStyle(Palette.muted)
+                }
                 Link("Read the full privacy policy", destination: URL(string: "https://myroll.in/privacy")!)
                     .foregroundStyle(Palette.lime)
             }

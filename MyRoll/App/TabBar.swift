@@ -8,23 +8,94 @@ struct MyRollTabBar: View {
     static let height: CGFloat = pillHeight + 10
 
     @Environment(AppRouter.self) private var router
+    @Environment(ProStore.self) private var pro
+    @GestureState private var isTouching = false
+    /// The finger, in tabs, while it slides.
+    @State private var finger: Double?
 
     var body: some View {
-        HStack(spacing: 0) {
-            ForEach(AppTab.allCases) { tab in
-                if tab == .sort {
-                    SortTabButton().frame(maxWidth: .infinity)
-                } else {
-                    TabBarItem(tab: tab)
+        GeometryReader { geo in
+            HStack(spacing: 0) {
+                ForEach(Array(AppTab.allCases.enumerated()), id: \.element) { index, tab in
+                    Group {
+                        if tab == .sort {
+                            SortTabButton().frame(maxWidth: .infinity)
+                        } else {
+                            TabBarItem(tab: tab)
+                        }
+                    }
+                    .scaleEffect(TabSlide.scale(tab: index, finger: finger))
                 }
             }
+            .background(alignment: .leading) { highlight(width: geo.size.width) }
+            // Beside the buttons' own touches, so taps and holding Sort work as before.
+            .simultaneousGesture(slide(width: geo.size.width))
         }
         .padding(.horizontal, 4)
         .frame(height: Self.pillHeight)
         .background(Palette.panel, in: Capsule())
+        .onChange(of: isTouching) {
+            // Also runs when iOS cancels the touch.
+            if !isTouching { endSlide() }
+        }
         .padding(.horizontal, 14)
         .padding(.top, 4)
         .padding(.bottom, 6)
+    }
+
+    /// The pill behind the open tab. It follows the finger, and springs to the tab when let go.
+    private func highlight(width: CGFloat) -> some View {
+        let tabs = AppTab.allCases
+        let cell = width / CGFloat(tabs.count)
+        let position = CGFloat(finger ?? Double(tabs.firstIndex(of: router.selectedTab) ?? 0))
+        // It stretches a little between two tabs.
+        let stretch = min(16, abs(position - position.rounded()) * 26)
+        let pill = max(cell - 8 + stretch, 0)
+        return Capsule()
+            .fill(Palette.panelRaised)
+            .frame(width: pill, height: Self.pillHeight - 16)
+            .offset(x: cell * (position + 0.5) - pill / 2)
+            .animation(finger == nil ? .spring(response: 0.35, dampingFraction: 0.78) : nil, value: position)
+            .accessibilityHidden(true)
+    }
+
+    private func slide(width: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 10)
+            .updating($isTouching) { _, state, _ in state = true }
+            .onChanged { value in
+                // Holding Sort opened its shortcuts, so this touch belongs to them.
+                guard !router.sortMenuOpen else { return }
+                if finger == nil {
+                    guard abs(value.translation.width) > abs(value.translation.height) else { return }
+                    router.isSlidingTabs = true
+                }
+                let position = TabSlide.position(at: value.location.x, width: width, count: AppTab.allCases.count)
+                finger = position
+                cross(AppTab.allCases[Int(position.rounded())])
+            }
+            .onEnded { _ in
+                guard let finger else { return }
+                // Search waits for Pro.
+                if AppTab.allCases[Int(finger.rounded())] == .search { pro.run(.search) {} }
+                endSlide()
+            }
+    }
+
+    /// Each tab opens as the finger reaches it.
+    private func cross(_ tab: AppTab) {
+        guard tab != router.selectedTab, tab != .search || pro.isPro else { return }
+        Haptics.tick()
+        router.selectedTab = tab
+    }
+
+    private func endSlide() {
+        guard finger != nil else { return }
+        finger = nil
+        // A moment later, so the button under the finger doesn't count this as a tap.
+        Task {
+            try? await Task.sleep(nanoseconds: 60_000_000)
+            router.isSlidingTabs = false
+        }
     }
 }
 
@@ -38,6 +109,7 @@ private struct TabBarItem: View {
 
     var body: some View {
         Button {
+            guard !router.isSlidingTabs else { return }
             if !isSelected { Haptics.tick() }
             if tab == .search && !isSelected {
                 pro.run(.search) { router.tap(tab) }
@@ -47,18 +119,11 @@ private struct TabBarItem: View {
         } label: {
             icon
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background {
-                    Capsule()
-                        .fill(Palette.panelRaised)
-                        .padding(.horizontal, 4)
-                        .padding(.vertical, 8)
-                        .opacity(isSelected ? 1 : 0)
-                }
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .animation(.easeInOut(duration: 0.2), value: isSelected)
-        .onChange(of: isSelected) { if isSelected { bounces += 1 } }
+        .onChange(of: isSelected) { if isSelected && !router.isSlidingTabs { bounces += 1 } }
         .accessibilityLabel(tab.title)
         .accessibilityIdentifier("tab-\(tab.rawValue)")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -162,6 +227,8 @@ private struct SortTabButton: View {
             .updating($isTouching) { _, state, _ in state = true }
             .onChanged { value in
                 if !touchStarted { beginTouch() }
+                // The finger is sliding along the bar: not a tap, and not a hold.
+                if router.isSlidingTabs { holdTask?.cancel() }
                 guard openedByThisTouch else { return }
                 let now = shortcut(at: value.location)
                 if now != hovered, now != nil { Haptics.tick() }
@@ -174,7 +241,7 @@ private struct SortTabButton: View {
                     if let chosen = shortcut(at: value.location) { choose(chosen) }
                 } else if router.sortMenuOpen {
                     closeMenu()
-                } else if hypot(value.translation.width, value.translation.height) < 24 {
+                } else if !router.isSlidingTabs, hypot(value.translation.width, value.translation.height) < 24 {
                     if !isSelected { Haptics.tick() }
                     router.tap(.sort)
                 }

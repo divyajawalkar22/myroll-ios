@@ -57,6 +57,8 @@ final class AppRouter {
     var sortScope = SortScope.all
     /// The shortcuts above the Sort button are open.
     var sortMenuOpen = false
+    /// A finger is sliding along the tab bar.
+    var isSlidingTabs = false
     /// Counts taps on a tab that is already open, so its screen can go back to the start.
     private(set) var retaps: [AppTab: Int] = [:]
     /// What the user did in the Sort tab, for undo and the recap.

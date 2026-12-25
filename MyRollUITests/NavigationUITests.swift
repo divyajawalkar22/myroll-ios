@@ -20,6 +20,14 @@ final class NavigationUITests: XCTestCase {
         }
     }
 
+    func testSlidingAlongTheBarOpensTabs() {
+        let home = app.buttons["tab-home"]
+        home.tap()
+        home.press(forDuration: 0.05, thenDragTo: app.buttons["tab-albums"])
+        XCTAssertTrue(app.buttons["tab-albums"].isSelected, "The tab under the finger should open")
+        XCTAssertFalse(home.isSelected)
+    }
+
     func testHoldingSortOffersShortcutsAndTappingAgainShuffles() {
         app.buttons["tab-sort"].press(forDuration: 1)
         let videos = app.buttons["sort-shortcut-videos"]
