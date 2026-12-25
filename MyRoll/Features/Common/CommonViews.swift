@@ -201,7 +201,7 @@ struct SelectionActionBar: View {
         VStack(spacing: 10) {
             HStack {
                 Button(action: onClose) {
-                    Image(systemName: "xmark").scaledFont(14, weight: .semibold).frame(width: 32, height: 32)
+                    Image(systemName: "xmark").scaledFont(14, weight: .semibold).frame(width: 32, height: 32).contentShape(Rectangle())
                 }
                 .accessibilityLabel("Cancel selection")
                 Text("\(count) selected")

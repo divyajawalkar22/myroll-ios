@@ -39,7 +39,7 @@ struct EditorTopBar: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            Button(action: onClose) { Image(systemName: "xmark").scaledFont(17, weight: .semibold).frame(width: 48, height: 48) }
+            Button(action: onClose) { Image(systemName: "xmark").scaledFont(17, weight: .semibold).frame(width: 48, height: 48).contentShape(Rectangle()) }
                 .disabled(isBusy)
                 .accessibilityLabel("Close editor")
             Button("Reset", action: onReset)
@@ -48,7 +48,7 @@ struct EditorTopBar: View {
                 .padding(.horizontal, 8)
                 .disabled(!isActive)
             if let canUndo {
-                Button(action: onUndo) { Image(systemName: "arrow.uturn.backward").scaledFont(17, weight: .medium).frame(width: 48, height: 48) }
+                Button(action: onUndo) { Image(systemName: "arrow.uturn.backward").scaledFont(17, weight: .medium).frame(width: 48, height: 48).contentShape(Rectangle()) }
                     .foregroundStyle(canUndo && !isBusy ? Palette.softWhite : Palette.muted.opacity(0.4))
                     .disabled(!canUndo || isBusy)
                     .accessibilityLabel("Undo last change")

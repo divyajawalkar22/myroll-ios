@@ -101,7 +101,7 @@ struct LockedAlbumView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
                 Button { dismiss() } label: {
-                    Image(systemName: "chevron.left").scaledFont(18, weight: .semibold).frame(width: 44, height: 44)
+                    Image(systemName: "chevron.left").scaledFont(18, weight: .semibold).frame(width: 44, height: 44).contentShape(Rectangle())
                 }
                 .accessibilityLabel("Back to albums")
                 Image(systemName: "lock.fill").scaledFont(18).accessibilityHidden(true)
@@ -114,7 +114,7 @@ struct LockedAlbumView: View {
                     Menu {
                         Button("Unlock all", systemImage: "lock.open") { confirmsUnlockAll = true }
                     } label: {
-                        Image(systemName: "ellipsis").scaledFont(16, weight: .semibold).frame(width: 44, height: 44)
+                        Image(systemName: "ellipsis").scaledFont(16, weight: .semibold).frame(width: 44, height: 44).contentShape(Rectangle())
                     }
                     .accessibilityLabel("More Locked options")
                 }
@@ -138,7 +138,7 @@ struct LockedAlbumView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.vertical, 12)
             Button { withAnimation { noteSeen = true } } label: {
-                Image(systemName: "xmark").scaledFont(13, weight: .semibold).foregroundStyle(Palette.muted).frame(width: 44, height: 44)
+                Image(systemName: "xmark").scaledFont(13, weight: .semibold).foregroundStyle(Palette.muted).frame(width: 44, height: 44).contentShape(Rectangle())
             }
             .accessibilityLabel("Dismiss note")
         }
@@ -242,12 +242,12 @@ struct LockedAlbumView: View {
 
     private var selectionBar: some View {
         HStack(spacing: 4) {
-            Button { selection = [] } label: { Image(systemName: "xmark").scaledFont(15, weight: .semibold).frame(width: 44, height: 44) }
+            Button { selection = [] } label: { Image(systemName: "xmark").scaledFont(15, weight: .semibold).frame(width: 44, height: 44).contentShape(Rectangle()) }
                 .accessibilityLabel("Clear selection")
             Text("\(selection.count) selected").scaledFont(14, weight: .bold)
             Spacer()
             Button { askToDelete(chosen) } label: {
-                Image(systemName: "trash").scaledFont(17).foregroundStyle(Palette.danger).frame(width: 44, height: 44)
+                Image(systemName: "trash").scaledFont(17).foregroundStyle(Palette.danger).frame(width: 44, height: 44).contentShape(Rectangle())
             }
             .accessibilityLabel("Delete permanently")
             UnlockPill { unlock(chosen) }

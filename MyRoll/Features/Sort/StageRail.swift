@@ -22,6 +22,8 @@ struct RailButton: View {
                     .shadow(color: .black.opacity(0.9), radius: 2, y: 1)
             }
             .shadow(color: .black.opacity(0.35), radius: 4)
+            // Without a background, only the thin lines of the icon would react to a tap.
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(title)

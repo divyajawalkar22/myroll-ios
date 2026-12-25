@@ -84,7 +84,7 @@ struct ViewerScreen: View {
             Button { withAnimation { immersive = true } } label: {
                 Image(systemName: "arrow.up.left.and.arrow.down.right")
                     .scaledFont(16, weight: .semibold)
-                    .frame(width: 36, height: 36)
+                    .frame(width: 36, height: 36).contentShape(Rectangle())
             }
             .accessibilityLabel("Full screen")
         }

@@ -125,7 +125,7 @@ struct SearchView: View {
                 .accessibilityIdentifier("search-field")
             if !query.isEmpty {
                 Button { query = "" } label: {
-                    Image(systemName: "xmark").scaledFont(13, weight: .semibold).foregroundStyle(Palette.muted).frame(width: 34, height: 44)
+                    Image(systemName: "xmark").scaledFont(13, weight: .semibold).foregroundStyle(Palette.muted).frame(width: 34, height: 44).contentShape(Rectangle())
                 }
                 .accessibilityLabel("Clear search")
             }
@@ -502,7 +502,7 @@ private struct CalendarSheet: View {
             Image(systemName: icon)
                 .scaledFont(16, weight: .semibold)
                 .foregroundStyle(isEnabled ? Palette.softWhite : Palette.muted.opacity(0.4))
-                .frame(width: 44, height: 44)
+                .frame(width: 44, height: 44).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(!isEnabled)

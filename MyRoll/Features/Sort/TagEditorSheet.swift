@@ -87,7 +87,7 @@ struct TagEditorSheet: View {
             .lineLimit(1)
             Spacer(minLength: 0)
             Button { withAnimation { metadata.setTags(tags.filter { $0 != tag }, for: item.id) } } label: {
-                Image(systemName: "xmark").scaledFont(13, weight: .semibold).foregroundStyle(Palette.muted).frame(width: 44, height: 44)
+                Image(systemName: "xmark").scaledFont(13, weight: .semibold).foregroundStyle(Palette.muted).frame(width: 44, height: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Remove \(tag)")

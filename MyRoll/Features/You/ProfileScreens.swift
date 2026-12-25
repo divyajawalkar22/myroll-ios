@@ -174,7 +174,7 @@ struct TrashViewer: View {
             VStack {
                 HStack(spacing: 4) {
                     Button { dismiss() } label: {
-                        Image(systemName: "chevron.left").scaledFont(18, weight: .semibold).frame(width: 44, height: 44)
+                        Image(systemName: "chevron.left").scaledFont(18, weight: .semibold).frame(width: 44, height: 44).contentShape(Rectangle())
                     }
                     .accessibilityLabel("Back to Trash")
                     Text("Trash").scaledFont(17, weight: .bold)
