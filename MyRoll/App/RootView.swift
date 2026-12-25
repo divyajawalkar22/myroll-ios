@@ -33,6 +33,7 @@ struct RootView: View {
                     .transition(.opacity)
             } else {
                 MainTabView()
+                    .cameraHost()
                     .proScreens()
                     .transition(.opacity)
             }

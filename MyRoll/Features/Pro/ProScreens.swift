@@ -269,7 +269,7 @@ private struct ProDetails: View {
     }
 
     private static let rows = [
-        Row("Scroll your roll like a feed", true), Row("Swipe left to Trash, right to undo", true), Row("Favorites", true),
+        Row("Scroll your roll like a feed", true), Row("Swipe left to Trash, right to undo", true), Row("Favorites", true), Row("Camera", true),
         Row("Share to any app", true), Row("Unlimited swipes", true), Row("Private tags", false), Row("Move into albums in one motion", false),
         Row("Cleanup picks: screenshots, copies, blurry", false), Row("Memories", false), Row("Search and timeline", false), Row("Photo and video editor", false),
     ]
@@ -279,7 +279,7 @@ private struct ProDetails: View {
         Question("New phone?", "Sign in with the same Apple Account and tap Restore."),
         Question("Do my photos leave my phone?", "MyRoll never uploads them. No MyRoll account, no cloud, no ads."),
         Question("Can I get a refund?", "Refunds go through Apple, under its refund policy."),
-        Question("What stays free?", "Scrolling your roll, favorites, swipe left to Trash, swipe right to undo, and Trash. Unlimited."),
+        Question("What stays free?", "Scrolling your roll, favorites, swipe left to Trash, swipe right to undo, Trash, and the camera. Unlimited."),
     ]
 
     @Environment(ProStore.self) private var pro

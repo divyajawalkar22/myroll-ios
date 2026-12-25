@@ -62,6 +62,8 @@ final class AppRouter {
     var sortPosition: SortPosition?
     /// Hidden while the Sort viewer is in full-screen mode.
     var hidesTabBar = false
+    /// The camera covers the tabs.
+    var isCameraOpen = false
     /// The bar steps aside while the user scrolls down a list.
     var barScrolledAway = false
 

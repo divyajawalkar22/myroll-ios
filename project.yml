@@ -52,7 +52,9 @@ targets:
         NSPhotoLibraryUsageDescription: MyRoll shows your photos and videos so you can sort, favorite and organize them into albums. Your media stays on this iPhone.
         # MyRoll has its own "Choose more" button, so iOS doesn't ask again on every launch.
         PHPhotoLibraryPreventAutomaticLimitedAccessAlert: true
-        NSPhotoLibraryAddUsageDescription: MyRoll saves edited copies of your photos and videos to your library.
+        NSPhotoLibraryAddUsageDescription: MyRoll saves your edited copies, and the photos and videos you take with MyRoll Camera, to your library.
+        NSCameraUsageDescription: MyRoll Camera uses the camera to take the photos and videos you save to your library. They stay on this iPhone.
+        NSMicrophoneUsageDescription: MyRoll Camera uses the microphone to record sound with your videos. Without it, videos are silent.
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.myroll.gallery
