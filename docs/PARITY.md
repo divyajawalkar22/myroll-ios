@@ -134,6 +134,7 @@ Order: **Home, Search, Sort (centre, lime), Albums, You.** The default is Sort. 
 | Pro status | Preferences `myroll_billing` | Read from StoreKit each time |
 | Camera settings | Preferences `myroll_camera` | UserDefaults |
 | Notification choice | Preferences `myroll_notifications` | UserDefaults |
+| Shared with widgets and the Share Extension | Not needed | App Group: ids of trashed items, Pro on or off, album order, and ids of items shared without Pro. No photos |
 
 Android turns system backup off (`android:allowBackup="false"`). On iOS, tags and settings can be included in the user's iCloud or computer backup.
 
@@ -186,7 +187,7 @@ Locked files and their backup rule are in section 5.
 
 ### Trash everywhere
 
-Trashed items must not appear in widgets, notifications, Memories, Clean up, search or counts. The Trash list is private to the app today, so widgets cannot read it. It moves to shared App Group storage when widgets are built.
+Trashed items must not appear in widgets, notifications, Memories, Clean up, search or counts. The Trash list itself stays in the app's own storage, so a missing App Group can never lose it. A copy of only the ids goes to the App Group for widgets (`i/Models/TrashLedger.swift`). A widget that cannot read that copy shows no photos.
 
 ### Locked safety rules
 
@@ -421,11 +422,11 @@ The app uses sample photos in onboarding, the photo access screen and the Pro pa
 |---|---|---|---|---|
 | Locked | Private folder and Face ID | Adapted | ✅ | Encrypted (AES-GCM, `i/Services/Locked/`), which Android's is not. Follows the safety rules in section 5. iOS adds a warning before the first lock, Unlock all, and clear messages for a missing key. Needs a passcode on the iPhone. Bursts can't be locked, because deleting one shot removes the others. Not yet run on a real iPhone |
 | Original removed when locked | PhotoKit delete | Adapted | ✅ | iOS asks each time, once for a whole selection. The app says the original stays in Recently Deleted until cleared there |
-| Widgets | WidgetKit, 3 widgets | Adapted | ✗ | iOS decides when they refresh. Needs an App Group so trashed items stay hidden |
-| Widget updates on new photos | Updates when MyRoll opens, and on a schedule | Adapted | ✗ | iOS cannot wake a widget for each new photo |
-| Daily notification | Scheduled in advance | Adapted | ✗ | iOS does not promise daily background work. Content is prepared each time the app opens |
-| Hidden text on the lock screen | iOS "Show Previews" setting | Adapted | ✗ | The user controls this. Wording stays private by default |
-| Receive shared photos | Share Extension | Adapted | ✗ | Needs an App Group. It only saves the items: Apple rule 4.4 bans purchases and marketing inside extensions |
+| Widgets | WidgetKit, 3 widgets | Adapted | ✅ | Same content, look and tap targets. Fixed sizes: two small, one medium. On a small widget the whole widget is one button. The Memory title uses the photo's album, because iOS has no folders. Without the App Group they show only "Open MyRoll to start". Needs a check on a real iPhone |
+| Widget updates on new photos | Updates when MyRoll closes or changes something, at midnight, and every 30 minutes for Today | Adapted | ✅ | iOS cannot wake a widget for each new photo, and may update later than asked |
+| Daily notification | The next 14 days, scheduled in advance | Adapted | ✅ | iOS does not promise daily background work, so the days are prepared again whenever MyRoll opens, changes or closes. After two weeks without opening MyRoll they stop. Tapping opens MyRoll, like Android. Free users get only cleanup reminders |
+| Hidden text on the lock screen | iOS "Show Previews" setting | Adapted | ✅ | While iOS hides previews, the lock screen shows "A memory from 3 years ago. Unlock to see it." With previews always on, iOS shows the photo too |
+| Receive shared photos | Share Extension | Adapted | ✅ | With Pro: choose or create an album. Without Pro: saves to Photos and does not mention Pro, because Apple rule 4.4 bans purchases and marketing inside extensions. MyRoll offers albums the next time it opens. The extension cannot open MyRoll afterwards. A Live Photo is saved without its moving part |
 | MyRoll Pro, lifetime | StoreKit 2 one-time purchase | Same | ✅ | Real purchases need the Apple Developer account. The story shows Android's photos for albums, cleanup and memories. Favorites are free, so they are not in it |
 | Restore purchase | Restore button | Same | ✅ | Required by Apple |
 | Launch price with an end date | Scheduled price change | Adapted | ✗ | A lower price first, then the regular price |

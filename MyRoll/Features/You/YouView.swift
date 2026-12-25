@@ -330,6 +330,7 @@ struct SettingsView: View {
                     .scaledFont(13)
                     .foregroundStyle(Palette.muted)
                     .padding(.bottom, 6)
+                NotificationSetting()
                 SettingsRow(icon: "star.fill", title: "MyRoll Pro", subtitle: pro.isPro ? "Unlocked. Thank you!" : "Unlock everything. Pay once.") {
                     if !pro.isPro { pro.open(.page) }
                 }

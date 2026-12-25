@@ -35,6 +35,9 @@ targets:
     platform: iOS
     sources:
       - path: MyRoll
+    dependencies:
+      - target: MyRollWidgets
+      - target: MyRollShare
     info:
       path: MyRoll/Resources/Info.plist
       properties:
@@ -59,11 +62,77 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.myroll.gallery
         PRODUCT_NAME: MyRoll
+        CODE_SIGN_ENTITLEMENTS: Config/AppGroup.entitlements
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         GENERATE_INFOPLIST_FILE: NO
         ENABLE_PREVIEWS: YES
+  # Home Screen widgets.
+  MyRollWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: MyRollWidgets
+      - path: MyRoll/Shared
+      - path: MyRoll/App/Theme.swift
+      - path: MyRoll/Models/SortModels.swift
+      - path: MyRoll/Services/PhotoReader.swift
+    info:
+      path: MyRollWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: $(APP_DISPLAY_NAME)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSPhotoLibraryUsageDescription: MyRoll's widgets show photos and counts from your library. Your media stays on this iPhone.
+        PHPhotoLibraryPreventAutomaticLimitedAccessAlert: true
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.myroll.gallery.widgets
+        PRODUCT_NAME: MyRollWidgets
+        CODE_SIGN_ENTITLEMENTS: Config/AppGroup.entitlements
+        APPLICATION_EXTENSION_API_ONLY: YES
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: NO
+        SKIP_INSTALL: YES
+  # MyRoll in the share sheet of other apps.
+  MyRollShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: MyRollShare
+      - path: MyRoll/Shared
+      - path: MyRoll/App/Theme.swift
+      - path: MyRoll/Models/SortModels.swift
+      - path: MyRoll/Services/PhotoReader.swift
+    info:
+      path: MyRollShare/Info.plist
+      properties:
+        CFBundleDisplayName: $(APP_DISPLAY_NAME)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UIUserInterfaceStyle: Dark
+        NSPhotoLibraryUsageDescription: MyRoll saves the photos and videos you share to your library and shows your albums. Your media stays on this iPhone.
+        NSPhotoLibraryAddUsageDescription: MyRoll saves the photos and videos you share to your library.
+        PHPhotoLibraryPreventAutomaticLimitedAccessAlert: true
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsImageWithMaxCount: 100
+              NSExtensionActivationSupportsMovieWithMaxCount: 100
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.myroll.gallery.share
+        PRODUCT_NAME: MyRollShare
+        CODE_SIGN_ENTITLEMENTS: Config/AppGroup.entitlements
+        APPLICATION_EXTENSION_API_ONLY: YES
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: NO
+        SKIP_INSTALL: YES
   MyRollTests:
     type: bundle.unit-test
     platform: iOS

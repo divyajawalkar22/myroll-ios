@@ -18,7 +18,13 @@ The app is named **MyRoll Beta** on the phone. It replaces an earlier MyRoll tes
 
 Open MyRoll. Try it with a few unimportant photos first.
 
+## Widgets and sharing into MyRoll
+The app now contains two small extra parts: the widgets, and MyRoll in the share sheet. In Sideloadly, don't choose the option that removes app extensions.
+
+Open MyRoll once, wait a few seconds and close it before adding a widget. If a widget keeps saying "Open MyRoll to start", the free signing left out the shared storage (App Group) that the parts need. The app itself still works normally.
+
 ## Limits of the free method
+- A free Apple ID can register only a limited number of app parts each week. MyRoll uses 3 of them.
 - The app stops opening after 7 days (reinstall to renew).
 - A free Apple ID can have at most 3 sideloaded apps at a time.
 - For TestFlight (no cable, no expiry) and the App Store, you need the paid Apple Developer account ($99/year).

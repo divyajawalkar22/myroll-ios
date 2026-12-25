@@ -45,6 +45,7 @@ struct SortView: View {
                 base = contents.filter { !library.isTrashed($0.id) }.map { library.current($0) }
             case .favorites: base = library.favorites
             case .oldScreenshots: base = library.oldScreenshots()
+            case .day(let day): base = library.items.filter { $0.date.map { Calendar.current.isDate($0, inSameDayAs: day) } ?? false }
             }
             return order.apply(filter.apply(base), shuffleSeed: seed) { library.sizes.bytes(of: $0) }
         }
@@ -137,6 +138,9 @@ struct SortView: View {
         case .oldScreenshots:
             return EmptyState(icon: "camera.viewfinder", title: "No old screenshots", message: "Screenshots older than 30 days show up here.",
                               actionTitle: "Show everything", action: showAll)
+        case .day:
+            return EmptyState(icon: "photo", title: "Nothing here yet", message: "New photos and videos from this day show up here.",
+                              actionTitle: "Show everything", action: showAll)
         case .album(let id) where library.album(withID: id) != nil && albumContents?.albumID != id:
             return EmptyState(icon: "rectangle.stack", title: "Opening album…", message: "Your photos and videos will appear here.")
         case .all, .album:
@@ -181,7 +185,10 @@ struct SortView: View {
     private func handleRequest() {
         guard let request = router.sortRequest else { return }
         router.sortRequest = nil
-        if case .shortcut = request { gridMode = false }
+        switch request {
+        case .shortcut, .day: gridMode = false
+        case .resume, .shuffle: break
+        }
         switch request {
         case .resume:
             gridMode = false
@@ -199,6 +206,8 @@ struct SortView: View {
             startOver(scope: .favorites, filter: .all, order: order)
         case .shortcut(.screenshots):
             startOver(scope: .oldScreenshots, filter: .all, order: order)
+        case .day(let day):
+            startOver(scope: .day(day), filter: .all, order: order)
         }
     }
 
@@ -293,6 +302,8 @@ struct SortView: View {
                             scopeChip(title: "Favorites", selected: true) { router.sortScope = .all }
                         } else if router.sortScope == .oldScreenshots {
                             scopeChip(title: "Old screenshots", selected: true) { router.sortScope = .all }
+                        } else if case .day(let day) = router.sortScope {
+                            scopeChip(title: DayGroup.label(for: day), selected: true) { router.sortScope = .all }
                         }
                         ForEach(metadata.ordered(library.userAlbums)) { album in
                             let selected = router.sortScope == .album(album.id)

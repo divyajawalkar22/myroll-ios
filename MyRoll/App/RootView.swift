@@ -38,6 +38,7 @@ struct RootView: View {
             }
         }
         .foregroundStyle(Palette.softWhite)
+        .systemFeatures()
         .onChange(of: scenePhase) {
             // The user may have changed photo access in iOS Settings.
             guard scenePhase == .active else { return }
