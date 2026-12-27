@@ -179,6 +179,14 @@ struct TrashViewer: View {
                     .accessibilityLabel("Back to Trash")
                     Text("Trash").scaledFont(17, weight: .bold)
                     Spacer()
+                    if let age = trashAge(items) {
+                        Text(age)
+                            .scaledFont(13)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .background(Palette.panel.opacity(0.8), in: Capsule())
+                            .padding(.trailing, 12)
+                    }
                 }
                 .padding(.horizontal, 4)
                 .padding(.bottom, 8)
@@ -220,6 +228,14 @@ struct TrashViewer: View {
         .scrollTargetBehavior(.viewAligned(limitBehavior: .always))
         .scrollPosition(id: $currentID)
         .scrollIndicators(.hidden)
+    }
+
+    /// Nothing leaves by itself on iPhone, so this counts up where Android counts down.
+    private func trashAge(_ items: [MediaItem]) -> String? {
+        guard let item = current(in: items)?.item, let date = library.trash.date(of: item.id) else { return nil }
+        let calendar = Calendar.current
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: date), to: calendar.startOfDay(for: Date())).day ?? 0
+        return days <= 0 ? "In Trash since today" : days == 1 ? "In Trash for 1 day" : "In Trash for \(days) days"
     }
 
     private func label(_ title: String, color: Color, background: Color) -> some View {

@@ -19,6 +19,8 @@ final class MetadataStore {
         var albumCovers: [String: String] = [:]
         var albumOrder: [String] = []
         var avatarID: String?
+        /// Optional, so files saved by earlier versions still open.
+        var titles: [String: String]?
     }
 
     private(set) var tagsByItem: [String: [String]] = [:]
@@ -26,6 +28,8 @@ final class MetadataStore {
     private(set) var albumCovers: [String: String] = [:]
     private(set) var albumOrder: [String] = []
     private(set) var avatarID: String?
+    /// The user's own names for photos and videos. iOS doesn't let apps rename the file itself.
+    private(set) var titles: [String: String] = [:]
 
     private let fileURL: URL
 
@@ -44,13 +48,14 @@ final class MetadataStore {
             albumCovers = snapshot.albumCovers
             albumOrder = snapshot.albumOrder
             avatarID = snapshot.avatarID
+            titles = snapshot.titles ?? [:]
         }
     }
 
     private func save() {
         let snapshot = Snapshot(
             tagsByItem: tagsByItem, tagLibrary: tagLibrary, albumCovers: albumCovers,
-            albumOrder: albumOrder, avatarID: avatarID
+            albumOrder: albumOrder, avatarID: avatarID, titles: titles
         )
         if let data = try? JSONEncoder().encode(snapshot) {
             try? data.write(to: fileURL, options: .atomic)
@@ -62,6 +67,7 @@ final class MetadataStore {
     /// Every photo and album id saved in this file.
     var referencedIDs: Set<String> {
         var ids = Set(tagsByItem.keys)
+        ids.formUnion(titles.keys)
         ids.formUnion(albumCovers.keys)
         ids.formUnion(albumCovers.values)
         ids.formUnion(albumOrder)
@@ -78,6 +84,7 @@ final class MetadataStore {
             .mapValues { map[$0] ?? $0 }
         albumOrder = IdentityLinks.remapList(albumOrder, using: map)
         avatarID = avatarID.map { map[$0] ?? $0 }
+        titles = IdentityLinks.remapKeys(titles, using: map) { existing, _ in existing }
         save()
     }
 
@@ -88,6 +95,19 @@ final class MetadataStore {
         albumCovers = albumCovers.filter { !gone.contains($0.value) }
         if let avatarID, gone.contains(avatarID) { self.avatarID = nil }
         save()
+    }
+
+    // MARK: Titles
+
+    /// A blank title brings the file name back.
+    func setTitle(_ title: String, for itemID: String) {
+        let clean = String(title.trimmingCharacters(in: .whitespacesAndNewlines).prefix(80))
+        titles[itemID] = clean.isEmpty ? nil : clean
+        save()
+    }
+
+    func itemIDs(withTitleMatching query: String) -> Set<String> {
+        Set(titles.filter { $0.value.localizedCaseInsensitiveContains(query) }.keys)
     }
 
     // MARK: Tags

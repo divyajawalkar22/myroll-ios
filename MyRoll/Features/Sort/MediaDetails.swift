@@ -52,7 +52,11 @@ struct MediaDetailsSheet: View {
     let item: MediaItem
     @Environment(PhotoLibrary.self) private var library
     @Environment(MetadataStore.self) private var metadata
+    @Environment(ProStore.self) private var pro
+    @Environment(\.dismiss) private var dismiss
     @State private var size: String?
+    @State private var isRenaming = false
+    @State private var newTitle = ""
 
     var body: some View {
         ScrollView {
@@ -61,7 +65,14 @@ struct MediaDetailsSheet: View {
                     .scaledFont(18, weight: .heavy)
                     .accessibilityAddTraits(.isHeader)
                     .padding(.bottom, 10)
-                row("Name", library.displayName(of: item))
+                row("Name", metadata.titles[item.id] ?? library.displayName(of: item))
+                    .overlay(alignment: .trailing) {
+                        Button(action: rename) {
+                            Image(systemName: "pencil").scaledFont(17).frame(width: 44, height: 44).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Change name")
+                    }
                 if let taken = TakenDate(item.date) { row("Taken", taken.full) }
                 row("Album", library.albumName(of: item) ?? "Not in an album")
                 row("Size", size ?? " ")
@@ -77,9 +88,27 @@ struct MediaDetailsSheet: View {
             let bytes = await library.sizes.load(item)
             size = bytes.map(Formatting.storageSize) ?? "Not known. It may only be in iCloud."
         }
+        .alert("Name", isPresented: $isRenaming) {
+            TextField("Name", text: $newTitle)
+            Button("Cancel", role: .cancel) {}
+            Button("Save") { metadata.setTitle(newTitle, for: item.id) }
+        } message: {
+            Text("Shown in MyRoll and found by Search. iOS doesn't let apps rename the file, so it keeps its name in Photos. Leave it empty to use the file name.")
+        }
         .presentationDetents([.medium, .large])
         .presentationBackground(Palette.panel)
         .presentationDragIndicator(.visible)
+    }
+
+    /// Part of the editor, like on Android. The Pro screen shows once this sheet has closed.
+    private func rename() {
+        guard pro.isPro else {
+            dismiss()
+            pro.run(.editor) {}
+            return
+        }
+        newTitle = metadata.titles[item.id] ?? ""
+        isRenaming = true
     }
 
     private func row(_ label: String, _ value: String) -> some View {

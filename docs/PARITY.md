@@ -356,7 +356,7 @@ The app uses sample photos in onboarding, the photo access screen and the Pro pa
 | Sound on or off | AVPlayer | Same | ✅ | Small button just above play, shown only while paused. The choice is remembered. Muted videos leave the user's music playing. Never changes the phone's volume |
 | Motion photos | Live Photos | Same | ✅ | Hold to play, without sound. Loads once a photo has settled on screen |
 | Details sheet | PhotoKit | Same | ✅ | Also lists the tags. Edit joins the caption with the editors (step 7), and the MyRoll-only title with tags (step 4) |
-| Rename file | A MyRoll-only title | **Not possible** | ✗ | iOS gives the original name as read-only. The title would be used in MyRoll and its search, not in Apple Photos |
+| Rename file | A MyRoll-only title | **Not possible** | ✅ | iOS gives the original name as read-only. The title would be used in MyRoll and its search, not in Apple Photos |
 | Set as wallpaper | Share sheet | **Not possible** | ✗ | iOS has no wallpaper function for apps. The user can share or open the photo in Apple Photos and set it there |
 | Grid with multi-select | Grid | Same | ✅ | |
 
@@ -367,7 +367,7 @@ The app uses sample photos in onboarding, the photo access screen and the Pro pa
 | Move to system Trash | MyRoll Trash inside the app | Adapted | ✅ | Items are hidden in MyRoll but stay in Apple Photos until deleted |
 | Restore | Unhide | Same | ✅ | |
 | Delete permanently | PhotoKit delete | Adapted | ✅ | Apple asks for confirmation, then keeps items in Recently Deleted. With iCloud Photos on, the delete reaches the user's other devices too. Warn them *(general iOS knowledge)* |
-| "Gone in n days" | "In Trash for n days" and a reminder | Adapted | ✗ | iOS will not let an app delete without the user, so nothing can vanish by itself |
+| "Gone in n days" | "In Trash for n days" and a reminder | Adapted | ✅ | iOS will not let an app delete without the user, so nothing can vanish by itself |
 
 **Why not Apple's Recently Deleted?** Apps cannot read it or restore from it *(general iOS knowledge)*. Using it would mean an Apple pop-up on every swipe and no undo.
 

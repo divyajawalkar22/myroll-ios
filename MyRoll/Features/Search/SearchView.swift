@@ -212,7 +212,7 @@ struct SearchView: View {
 
     /// Matches file names, album names and private tags (case-insensitive), like Android.
     private func search(_ text: String) async -> [MediaItem] {
-        var ids = metadata.itemIDs(withTagMatching: text)
+        var ids = metadata.itemIDs(withTagMatching: text).union(metadata.itemIDs(withTitleMatching: text))
         for (id, name) in library.fileNames where name.localizedCaseInsensitiveContains(text) { ids.insert(id) }
         var extra: [MediaItem] = []
         for album in albums(matching: text) {

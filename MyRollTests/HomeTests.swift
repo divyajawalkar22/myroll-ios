@@ -139,6 +139,20 @@ final class TagStoreTests: XCTestCase {
         XCTAssertEqual(store.tagLibrary["travel"]?.pinned, true)
     }
 
+    func testATitleIsSavedFoundAndRemoved() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).json")
+        // Saved by a version without titles: its tags must survive.
+        try Data(#"{"tagsByItem":{"1":["Trip"]},"tagLibrary":{},"albumCovers":{},"albumOrder":[]}"#.utf8).write(to: file)
+        let store = MetadataStore(fileURL: file)
+        XCTAssertEqual(store.tags(for: "1"), ["Trip"])
+        store.setTitle("  Goa sunset ", for: "1")
+        let reopened = MetadataStore(fileURL: file)
+        XCTAssertEqual(reopened.titles["1"], "Goa sunset")
+        XCTAssertEqual(reopened.itemIDs(withTitleMatching: "SUNSET"), ["1"])
+        reopened.setTitle(" ", for: "1")
+        XCTAssertNil(reopened.titles["1"])
+    }
+
     func testDeletingATagTakesItOffEveryItem() {
         let store = makeStore()
         store.setTags(["Trip", "Beach"], for: "1")
